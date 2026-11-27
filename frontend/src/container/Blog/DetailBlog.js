@@ -4,18 +4,18 @@ import CommentBlog from '../../component/Blog/CommentBlog';
 import CommentFormBlog from '../../component/Blog/CommentFormBlog';
 import RightBlog from '../../component/Blog/RightBlog';
 import {
-  getDetailBlogByIdService, getAllCategoryBlogService, createNewcommentService,
+  getDetailBlogByIdService, createNewcommentService,
   getAllcommentByBlogIdService, getFeatureBlog
 } from '../../services/userService'
 import { Link, useParams } from "react-router-dom";
 import { toast } from 'react-toastify';
 import moment from 'moment';
+import { sanitizeBlogHtml } from '../../utils/productDescription';
+import './BlogPage.scss';
 function DetailBlog(props) {
-  const [dataSubject, setdataSubject] = useState([])
   const [dataComment, setdataComment] = useState([])
   const [dataBlog, setdataBlog] = useState(null)
   const { id } = useParams();
-  const [user] = useState(() => getUser())
   const [dataFeatureBlog, setdataFeatureBlog] = useState([])
   const [loadError, setLoadError] = useState('')
   const [commentError, setCommentError] = useState('')
@@ -23,13 +23,9 @@ function DetailBlog(props) {
   const [commentRevision, setCommentRevision] = useState(0)
   const commentBlogId = useRef(null)
   const scope = useRef(null)
-  const sending = useRef(false)
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    getAllCategoryBlogService('SUBJECT', { signal: controller.signal })
-      .then(response => { if (active && response?.errCode === 0) setdataSubject(response.data || []); })
-      .catch(() => {});
     getFeatureBlog(6, { signal: controller.signal })
       .then(response => { if (active && response?.errCode === 0) setdataFeatureBlog(response.data || []); })
       .catch(() => {});
@@ -47,7 +43,7 @@ function DetailBlog(props) {
       .then(response => {
         if (!active) return;
         if (response?.errCode !== 0 || !response.data) throw new Error(response?.errMessage || 'Không thể tải bài viết.');
-        setdataBlog(response.data);
+        setdataBlog({ ...response.data, contentHTML: sanitizeBlogHtml(response.data.contentHTML) });
       })
       .catch(error => { if (active) setLoadError(error.message); });
     return () => { active = false; controller.abort(); if (scope.current === currentScope) scope.current = null; };
@@ -71,24 +67,26 @@ function DetailBlog(props) {
     return () => { active = false; controller.abort(); };
   }, [id, commentRevision]);
 
-  let handleAddComment = async (content) => {
-    if (sending.current) return;
-    if (user && user.id) {
-      const currentScope = scope.current;
-      sending.current = true;
-      try {
-        const res = await createNewcommentService({ content, blogId: id, userId: user.id });
-        if (scope.current !== currentScope) return;
-        if (res?.errCode !== 0) throw new Error(res?.errMessage || 'Không thể đăng bình luận.');
-        toast.success('Đăng bình luận thành công');
-        setCommentRevision(value => value + 1);
-      } catch (error) {
-        if (scope.current === currentScope) toast.error(error.message);
-      } finally { sending.current = false; }
-    } else {
-      toast.error("Hãy đăng nhập để bình luận")
+  const author = [dataBlog?.userData?.firstName, dataBlog?.userData?.lastName].filter(Boolean).join(' ');
+  const handleAddComment = async (content) => {
+    const user = getUser();
+    if (!user?.id) {
+      toast.error('Hãy đăng nhập để bình luận');
+      return false;
     }
-  }
+    const currentScope = scope.current;
+    try {
+      const res = await createNewcommentService({ content, blogId: id, userId: user.id });
+      if (scope.current !== currentScope) return false;
+      if (res?.errCode !== 0) throw new Error(res?.errMessage || 'Không thể đăng bình luận.');
+      toast.success('Đăng bình luận thành công');
+      setCommentRevision(value => value + 1);
+      return true;
+    } catch (error) {
+      if (scope.current === currentScope) toast.error(error.message || 'Không thể đăng bình luận.');
+      return false;
+    }
+  };
   return (
     <>
       <section className="banner_area">
@@ -114,36 +112,34 @@ function DetailBlog(props) {
               {loadError ? <p role="alert">{loadError} <button type="button" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p> :
                 !dataBlog ? <p role="status">Đang tải bài viết…</p> : <>
               <div className="single-post">
-                <div className="feature-img">
-                  <img style={{ width: '100%', height: '514px', objectFit: 'cover' }} className="img-fluid" src={dataBlog.image} alt="" />
-                </div>
+                {dataBlog.image && <div className="feature-img">
+                  <img className="blog-cover-image" src={dataBlog.image} alt="" />
+                </div>}
                 <div className="blog_details">
                   <h2>{dataBlog.title}</h2>
                   <ul className="blog-info-link mt-3 mb-4">
-                    <li><a href="#"><i className="ti-user" /> {dataBlog.userData && dataBlog.userData.firstName + " " + dataBlog.userData.lastName}</a></li>
-                    <li><a href="#"><i className="ti-comments" /> {dataComment.length} Bình luận</a></li>
+                    {author && <li><i className="ti-user" aria-hidden="true" /> {author}</li>}
+                    <li><a href="#blog-comments"><i className="ti-comments" aria-hidden="true" /> {dataComment.length} Bình luận</a></li>
                   </ul>
                   <div className="quote-wrapper">
                     <div className="quotes">
                       {dataBlog.shortdescription}
                     </div>
                   </div>
-                  <p dangerouslySetInnerHTML={{ __html: dataBlog.contentHTML }} className="excert">
-
-                  </p>
+                  <div dangerouslySetInnerHTML={{ __html: dataBlog.contentHTML }} className="excert" />
 
                 </div>
               </div>
 
-              <div className="comments-area">
+              <div id="blog-comments" className="comments-area">
                 {commentError && <p role="alert">{commentError} <button type="button" onClick={() => setCommentRevision(value => value + 1)}>Thử lại bình luận</button></p>}
                 <h4>{dataComment.length} Bình luận</h4>
                 {dataComment && dataComment.length > 0 &&
-                  dataComment.map((item, index) => {
+                  dataComment.map((item) => {
                     if (item.user) {
                       let name = item.user.firstName + " " + item.user.lastName
                       return (
-                        <CommentBlog img={item.user.image} name={name} content={item.content} key={index}
+                        <CommentBlog img={item.user.image} name={name} content={item.content} key={item.id}
                           date={moment(item.createdAt).fromNow()}
                         />
                       )
@@ -154,10 +150,10 @@ function DetailBlog(props) {
 
 
               </div>
-              <CommentFormBlog handleAddComment={handleAddComment} />
+              <CommentFormBlog key={id} handleAddComment={handleAddComment} />
               </>}
             </div>
-            <RightBlog dataFeatureBlog={dataFeatureBlog} isPage={false} data={dataSubject}></RightBlog>
+            <RightBlog dataFeatureBlog={dataFeatureBlog} />
           </div>
         </div>
       </section>

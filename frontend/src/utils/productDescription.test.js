@@ -1,4 +1,9 @@
-import { renderProductDescription, sanitizeProductHtml } from './productDescription';
+import { renderProductDescription, sanitizeBlogHtml, sanitizeProductHtml } from './productDescription';
+
+test('keeps article images and internal links while removing unrelated attributes', () => {
+    const rendered = sanitizeBlogHtml('<h1 style="color:red">Tiêu đề</h1><img src="/lookbook.jpg" alt="Bộ sưu tập" width="900"><a href="/shop">Cửa hàng</a>');
+    expect(rendered).toBe('<h1>Tiêu đề</h1><img src="/lookbook.jpg" alt="Bộ sưu tập" loading="lazy"><a href="/shop">Cửa hàng</a>');
+});
 
 const parse = (html) => {
     const container = document.createElement('div');

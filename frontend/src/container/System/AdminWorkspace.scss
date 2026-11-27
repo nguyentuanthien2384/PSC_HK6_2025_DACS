@@ -31,7 +31,7 @@
     .admin-global-search { display: flex; align-items: center; gap: 8px; padding: 0 9px 0 13px; height: 39px; max-width: 300px; min-width: 100px; flex: 1; color: #99a6b9; border: 1px solid #e3e8f1; border-radius: 8px; background: #f8fafc; input { width: 100%; min-width: 0; border: 0; padding: 6px 0; color: #344460; outline-offset: 0; background: transparent; font-size: 12px; } button { border: 0; border-radius: 4px; background: none; color: #4568a3; padding: 4px; font-size: 11px; } i { font-size: 12px; } }
     .admin-header-actions { display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
     .admin-store-link { color: #697b95; display: flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; &:hover { color: #255fcd; } i { font-size: 11px; } }
-    .notifications-bell { display: inline-flex; align-items: center; min-width: 25px; .icons { color: #71839d; font-size: 17px; } .notifications-count { background: #ed5b6b; } }
+    .notifications-bell { .notifications-trigger { color: #71839d; } .notifications-count { background: #ed5b6b; } }
     .admin-account { position: relative; }
     .admin-account-toggle { display: flex; align-items: center; gap: 9px; border: 0; background: none; padding: 0; color: #334763; i { font-size: 9px; color: #8493a8; } }
     .admin-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #eaf0fc; color: #3863b0; font-size: 12px; font-weight: 700; }

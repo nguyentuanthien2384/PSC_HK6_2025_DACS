@@ -6,12 +6,6 @@ import { getAllBlog, getAllCategoryBlogService, getFeatureBlog } from '../../ser
 jest.mock('../../services/userService', () => ({ getAllBlog: jest.fn(), getAllCategoryBlogService: jest.fn(), getFeatureBlog: jest.fn() }));
 jest.mock('react-router-dom', () => ({ Link: ({ children }) => <span>{children}</span> }), { virtual: true });
 jest.mock('../../component/Blog/ItemBlog', () => ({ data }) => <article>{data.title}</article>);
-jest.mock('../../component/Blog/RightBlog', () => props => <div>
-    <button onClick={() => props.handleClickCategory('OLD')}>Danh mục cũ</button>
-    <button onClick={() => props.handleClickCategory('NEW')}>Danh mục mới</button>
-    <button onClick={() => props.handleSearchBlog('  áo  ')}>Tìm áo</button>
-    <button onClick={() => props.handleOnchangeSearch('')}>Xóa tìm kiếm</button>
-</div>);
 jest.mock('react-paginate', () => ({ forcePage, disableInitialCallback, onPageChange }) => {
     require('react').useEffect(() => { if (!disableInitialCallback) onPageChange({ selected: 0 }); }, []);
     return <div><span data-testid="page">{forcePage + 1}</span><button onClick={() => onPageChange({ selected: 1 })}>Trang 2</button></div>;
@@ -26,7 +20,7 @@ const deferred = () => {
 beforeEach(() => {
     jest.clearAllMocks();
     getAllBlog.mockResolvedValue(response('Bài viết hiện tại'));
-    getAllCategoryBlogService.mockResolvedValue({ errCode: 0, data: [] });
+    getAllCategoryBlogService.mockResolvedValue({ errCode: 0, data: [{ code: 'OLD', value: 'Danh mục cũ' }, { code: 'NEW', value: 'Danh mục mới' }] });
     getFeatureBlog.mockResolvedValue({ errCode: 0, data: [] });
 });
 
@@ -62,14 +56,18 @@ test('changing categories from page two cancels the previous request and ignores
     expect(screen.queryByText('Bài viết lỗi thời')).not.toBeInTheDocument();
 });
 
-test('searching and clearing search retain the selected category and restart at page one', async () => {
+test('combines the visible search with category filters and restarts at page one', async () => {
     render(<BlogPage />);
     await screen.findByText('Bài viết hiện tại');
-    fireEvent.click(screen.getByText('Danh mục mới'));
     fireEvent.click(screen.getByText('Trang 2'));
-    fireEvent.click(screen.getByText('Tìm áo'));
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: '  áo  ' } });
+    fireEvent.submit(screen.getByRole('search'));
+    const category = screen.getByRole('button', { name: 'Danh mục mới' });
+    fireEvent.click(category);
     await waitFor(() => expect(getAllBlog).toHaveBeenLastCalledWith(expect.objectContaining({ subjectId: 'NEW', keyword: 'áo', offset: 0 })));
-    fireEvent.click(screen.getByText('Xóa tìm kiếm'));
+    expect(category).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(search, { target: { value: '' } });
     await waitFor(() => expect(getAllBlog).toHaveBeenLastCalledWith(expect.objectContaining({ subjectId: 'NEW', keyword: '', offset: 0 })));
 });
 

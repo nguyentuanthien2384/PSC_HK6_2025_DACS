@@ -15,6 +15,7 @@ require('@babel/register')({
   ignore: [/node_modules/],
 });
 const db = require('../src/models');
+const { canAccessRoom } = require('../src/services/messageService');
 
 const DOMAIN = '@demo.dacs.test';
 const PRODUCT_PREFIX = '[DEMO] ';
@@ -267,7 +268,7 @@ async function verifyDatabase(database) {
     hasParent(maps.User, message.userId, `Message ${message.id} sender`);
     hasParent(maps.RoomMessage, message.roomId, `Message ${message.id} room`);
     const room = maps.RoomMessage.get(Number(message.roomId));
-    assert.ok([Number(room.userOne), Number(room.userTwo)].includes(Number(message.userId)), `Message ${message.id}: sender is not a participant`);
+    assert.ok(canAccessRoom(room, maps.User.get(Number(message.userId))), `Message ${message.id}: sender cannot access the room`);
   }
   const paymentIds = new Set();
   for (const session of paymentSessions) {

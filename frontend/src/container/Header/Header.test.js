@@ -3,10 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import Header from './Header';
 const mockDispatch = jest.fn();
 let mockPathname = '/';
+let mockUser = null;
 const mockNavProps = [];
 
 jest.mock('react-router-dom', () => ({
-    Link: ({ children, ...props }) => <a href={props.to}>{children}</a>,
+    Link: ({ children, to, ...props }) => <a href={to} {...props}>{children}</a>,
     NavLink: ({ children, to, className, style, end, ...props }) => {
         mockNavProps.push({ to, end, ...props });
         const state = { isActive: mockPathname === to || (!end && to !== '/' && mockPathname.startsWith(`${to}/`)) };
@@ -17,9 +18,9 @@ jest.mock('react-router-dom', () => ({
 jest.mock('react-redux', () => ({ useSelector: () => [], useDispatch: () => mockDispatch }));
 jest.mock('../../action/ShopCartAction', () => ({ getItemCartStart: jest.fn() }));
 jest.mock('./TopMenu', () => () => <div>Top menu</div>);
-jest.mock('../../component/Notifications/NotificationsBell', () => () => null);
-jest.mock('../../utils/token', () => ({ getUser: () => null, getToken: () => null }));
-beforeEach(() => { mockPathname = '/'; mockNavProps.length = 0; });
+jest.mock('../../component/Notifications/NotificationsBell', () => () => <button type="button">Thông báo</button>);
+jest.mock('../../utils/token', () => ({ getUser: () => mockUser, getToken: () => null }));
+beforeEach(() => { mockPathname = '/'; mockUser = null; mockNavProps.length = 0; });
 
 test('mobile menu works without a globally loaded Bootstrap or jQuery script', () => {
     render(<Header />);
@@ -30,6 +31,15 @@ test('mobile menu works without a globally loaded Bootstrap or jQuery script', (
     expect(document.getElementById('navbarSupportedContent')).toHaveClass('show');
     fireEvent.click(button);
     expect(document.getElementById('navbarSupportedContent')).not.toHaveClass('show');
+});
+
+test('notification and cart actions are available when the mobile navigation is collapsed', () => {
+    mockUser = { id: 12 };
+    render(<Header />);
+    const menu = document.getElementById('navbarSupportedContent');
+    expect(screen.getByRole('button', { name: 'Toggle navigation' })).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).not.toContainElement(screen.getByRole('button', { name: 'Thông báo' }));
+    expect(menu).not.toContainElement(screen.getByRole('link', { name: 'Giỏ hàng' }));
 });
 
 test('an open mobile menu closes when the shared header navigates to another page', () => {

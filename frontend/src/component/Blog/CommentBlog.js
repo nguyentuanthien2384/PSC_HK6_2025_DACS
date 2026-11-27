@@ -5,9 +5,9 @@ function CommentBlog(props) {
         <div className="comment-list">
             <div className="single-comment justify-content-between d-flex">
                 <div className="user justify-content-between d-flex">
-                    <div className="thumb">
+                    {props.img && <div className="thumb">
                         <img src={props.img} alt="" />
-                    </div>
+                    </div>}
                     <div className="desc">
                         <p className="comment">
                            {props.content}
@@ -15,7 +15,7 @@ function CommentBlog(props) {
                         <div className="d-flex justify-content-between">
                             <div className="d-flex align-items-center">
                                 <h5>
-                                    <a >{props.name}</a>
+                                    {props.name}
                                 </h5>
                                 <p className="date">{props.date} </p>
                             </div>

@@ -115,8 +115,8 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
     };
 
     return <div className="notifications-bell" ref={rootRef}>
-        <button ref={triggerRef} type="button" className="icons notifications-trigger" aria-label={`Thông báo${count ? `, ${count} chưa đọc` : ''}`} aria-expanded={open} aria-controls={panelId} onClick={toggle}>
-            <span className="notifications-icon" aria-hidden="true"><i className="fas fa-bell" />{count > 0 && <span className="notifications-count">{count > 99 ? '99+' : count}</span>}</span>
+        <button ref={triggerRef} type="button" className="notifications-trigger" aria-label={`Thông báo${count ? `, ${count} chưa đọc` : ''}`} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={toggle}>
+            <span className="notifications-icon" aria-hidden="true"><i className="fa fa-bell" />{count > 0 && <span className="notifications-count">{count > 99 ? '99+' : count}</span>}</span>
             {badgeError && <span className="notifications-error-dot" aria-hidden="true">!</span>}
         </button>
         {open && <section className="notifications-dropdown" id={panelId} aria-label="Bảng thông báo">

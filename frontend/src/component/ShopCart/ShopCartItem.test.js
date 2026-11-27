@@ -49,6 +49,17 @@ test('overstock edits are rejected locally and server rejection refreshes curren
     expect(input).toHaveValue(2);
 });
 
+test('an equivalent quantity restores the saved value and releases checkout without a request', () => {
+    const onEditingChange = jest.fn();
+    view({ onEditingChange });
+    const input = screen.getByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '02' } });
+    expect(onEditingChange).toHaveBeenLastCalledWith(1, true);
+    fireEvent.blur(input);
+    expect(addShopCartService).not.toHaveBeenCalled();
+    expect(onEditingChange).toHaveBeenLastCalledWith(1, false);
+});
+
 test('sold-out cart items keep deletion available and explain disabled quantity editing', () => {
     view({ available: false, stock: 0, availabilityError: 'Sản phẩm đã hết hàng.' });
     expect(screen.getByRole('spinbutton')).toBeDisabled();

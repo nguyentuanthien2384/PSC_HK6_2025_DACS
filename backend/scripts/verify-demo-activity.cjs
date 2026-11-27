@@ -61,7 +61,7 @@ async function verifyDatabase(database) {
     'Comment', 'Notification', 'ReturnRequest', 'InventoryAdjustment', 'StockMovement'];
   const rows = {};
   const attributes = {
-    User: ['id', 'email', 'roleId', 'statusId'],
+    User: ['id', 'email', 'roleId', 'statusId', 'createdAt'],
     Product: ['id', 'name', 'statusId'], ProductDetail: ['id', 'productId', 'originalPrice', 'discountPrice'],
     Comment: ['id', 'userId', 'productId', 'parentId', 'star', 'content', 'createdAt'],
     OrderProduct: { exclude: ['image'] },
@@ -78,7 +78,7 @@ async function verifyDatabase(database) {
   const seededAt = timestamp(metadata.now, 'Activity marker.now');
   const now = Date.now() + 60000;
   assert.ok(seededAt <= now, 'Activity marker is in the future');
-  const users = rows.User.filter(row => row.statusId === 'S1');
+  const users = rows.User.filter(row => row.statusId === 'S1' && timestamp(row.createdAt, `User ${row.id}`) <= seededAt);
   const customers = users.filter(row => row.roleId === 'R2');
   const shippers = users.filter(row => row.roleId === 'R3');
   const managers = users.filter(row => ['R1', 'R4'].includes(row.roleId));
@@ -102,15 +102,13 @@ async function verifyDatabase(database) {
   const notifications = rows.Notification.filter(row => orderIds.has(Number(row.orderId)));
   const notificationsByOrder = group(notifications, 'orderId');
   const customerIds = ids(customers), shipperIds = ids(shippers), managerIds = ids(managers);
-  const statuses = {}, ownerStatuses = new Map(), purchasedAt = new Map(), usedVariants = new Set();
+  const statuses = {}, seededOwnerStatuses = new Map(), purchasedAt = new Map(), usedVariants = new Set();
   assert.equal(new Set(orders.map(activityKey)).size, orders.length, 'Duplicate activity sequence numbers');
   for (const order of orders) {
     const label = `Order ${order.id}`;
     const address = maps.AddressUser.get(Number(order.addressUserId));
     assert.ok(address && customerIds.has(Number(address.userId)), `${label}: owner is not an active customer`);
     const customerId = Number(address.userId);
-    if (!ownerStatuses.has(customerId)) ownerStatuses.set(customerId, new Set());
-    ownerStatuses.get(customerId).add(order.statusId);
     assert.ok([...STATUSES, 'S8', 'S9', 'S10'].includes(order.statusId), `${label}: invalid status`);
     statuses[order.statusId] = (statuses[order.statusId] || 0) + 1;
     assert.equal(order.deliveryProvider, 'internal', `${label}: delivery provider should be internal`);
@@ -156,14 +154,25 @@ async function verifyDatabase(database) {
       assert.ok(Number(order.deliveryAttempts) >= 1 && order.lastDeliveryFailureReason?.trim(), `${label}: failure history is missing`);
       assert.equal(Number(order.isPaymentOnlien), 0, `${label}: exceptional delivery fixture must be COD`);
     }
-    const history = eventsByOrder.get(Number(order.id)) || [];
+    const history = (eventsByOrder.get(Number(order.id)) || []).sort((a, b) => a.id - b.id);
     assert.ok(history.length >= 1, `${label}: lifecycle history missing`);
+    // The final seeded event describes the original scenario. Later events can advance the live order.
+    let seededStatus, latestStatus;
     for (const event of history) {
       assert.ok(event.type && event.title && event.message, `${label}: incomplete lifecycle event`);
       assert.ok(!event.actorId || maps.User.has(Number(event.actorId)), `${label}: event actor missing`);
       assert.ok(timestamp(event.createdAt, label) >= timestamp(order.createdAt, label) && timestamp(event.createdAt, label) <= now, `${label}: event time is outside lifecycle`);
-      assert.ok(parseJson(event.metadata, `Event ${event.id}`), `${label}: invalid event metadata`);
+      const details = parseJson(event.metadata, `Event ${event.id}`);
+      assert.ok(details, `${label}: invalid event metadata`);
+      if (!details.toStatus) continue;
+      assert.equal(details.fromStatus, latestStatus, `${label}: event ${event.id} does not continue the recorded order status`);
+      latestStatus = details.toStatus;
+      if (details.demo === true && details.version === 2) seededStatus = latestStatus;
     }
+    assert.ok(seededStatus, `${label}: seeded lifecycle status missing`);
+    assert.equal(latestStatus, order.statusId, `${label}: order status differs from the latest lifecycle event`);
+    if (!seededOwnerStatuses.has(customerId)) seededOwnerStatuses.set(customerId, new Set());
+    seededOwnerStatuses.get(customerId).add(seededStatus);
     const payments = sessionsByOrder.get(Number(order.id)) || [];
     assert.equal(payments.length, Number(order.isPaymentOnlien) === 1 ? 1 : 0, `${label}: online flag does not match payment sessions`);
     if (payments.length) {
@@ -186,7 +195,7 @@ async function verifyDatabase(database) {
       assert.deepEqual(normalize(checkout.lines), normalize(orderLines), `${label}: checkout lines differ from saved lines`);
     }
   }
-  for (const customer of customers) for (const status of STATUSES) assert.ok(ownerStatuses.get(Number(customer.id))?.has(status), `Customer ${customer.id}: no activity for ${status}`);
+  for (const customer of customers) for (const status of STATUSES) assert.ok(seededOwnerStatuses.get(Number(customer.id))?.has(status), `Customer ${customer.id}: missing seeded activity for ${status}`);
   const delivered = orders.filter(order => order.statusId === 'S6');
   const deliveryTimes = delivered.map(order => timestamp(order.deliveredAt, `Order ${order.id}`));
   assert.ok(delivered.length >= 1200 + customers.length, 'Historical deliveries are missing');

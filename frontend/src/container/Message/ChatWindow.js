@@ -174,7 +174,7 @@ function ChatWindow(props) {
                             ref={chatList}
                             id="box-chat"
                             className="ks-items"
-                            style={{ overflowY: "auto", width: "100%", maxHeight: "479px" }}
+                            style={{ overflowY: "auto", width: "100%" }}
                         >
                             {mess &&
                                 mess.length > 0 &&

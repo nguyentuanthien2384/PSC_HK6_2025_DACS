@@ -2,25 +2,25 @@ import moment from 'moment';
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-function ItemBlog(props) {
+function ItemBlog({ data }) {
+    const published = data.createdAt ? moment(data.createdAt) : null;
+    const author = [data.userData?.firstName, data.userData?.lastName].filter(Boolean).join(' ');
     return (
         <article className="blog_item">
-            <div  className="blog_item_img">
-                <img style={{height:'514px', objectFit:'cover'}} className="card-img rounded-0" src={props.data.image} alt="" />
-                <a href="#" className="blog_item_date">
-                    <h3>{moment(props.createdAt).format("DD")}</h3>
-                    <p>{moment(props.createdAt).format("MMM")}</p>
-                </a>
-            </div>
+            {data.image && <div className="blog_item_img">
+                <img className="blog-cover-image" src={data.image} alt="" loading="lazy" decoding="async" />
+                {published?.isValid() && <time className="blog_item_date" dateTime={published.toISOString()}>
+                    <strong>{published.format('DD/MM')}</strong>
+                </time>}
+            </div>}
             <div className="blog_details">
-                <Link style={{color:'#797979', fontSize:'18px'}} className="d-inline-block" to={`/blog-detail/${props.data.id}`}>
-                    <h2>{props.data.title}</h2>
-                
-                <p>{props.data.shortdescription}</p>
-                <ul className="blog-info-link">
-                    <li><i className="ti-user" /> {props.data.userData.firstName+" "+props.data.userData.lastName}</li>
-                    <li><i className="ti-comments" /> {props.data.commentData.length} Bình luận</li>
-                </ul>
+                <Link style={{ color: '#797979', fontSize: '18px' }} className="d-inline-block" to={`/blog-detail/${data.id}`}>
+                    <h2>{data.title}</h2>
+                    <p>{data.shortdescription}</p>
+                    <ul className="blog-info-link">
+                        {author && <li><i className="ti-user" aria-hidden="true" /> {author}</li>}
+                        <li><i className="ti-comments" aria-hidden="true" /> {data.commentData?.length ?? 0} Bình luận</li>
+                    </ul>
                 </Link>
             </div>
         </article>

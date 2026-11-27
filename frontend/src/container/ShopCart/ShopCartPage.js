@@ -162,7 +162,7 @@ function ShopCartPage(props) {
                                 {!dataCart?.length && <tr><td colSpan={5}>Giỏ hàng đang trống. <a href="/shop">Tiếp tục mua sắm</a></td></tr>}
                                 {dataCart &&
                                     dataCart.length > 0 &&
-                                    dataCart.map((item, index) => {
+                                    dataCart.map((item) => {
                                         price +=
                                             item.quantity *
                                             item.productDetail.discountPrice;
@@ -177,7 +177,7 @@ function ShopCartPage(props) {
                                                     item.productdetailsizeData
                                                         .id
                                                 }
-                                                key={index}
+                                                key={item.id}
                                                 name={name}
                                                 price={
                                                     item.productDetail

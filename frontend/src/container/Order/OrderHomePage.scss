@@ -165,6 +165,7 @@
                 font-size: 19px;
             }
             .box-type-payment{
+                background: #fff;
                 border: 1px solid #00000017;
                 padding: 8px;
                 font-size: 14px;
@@ -177,11 +178,19 @@
                     color: #fc7f0b;
                     border-color: #fc7f0b;
                 }
+                &:focus-visible {
+                    outline: 2px solid #0055aa;
+                    outline-offset: 2px;
+                }
                 
             }
-            .box-payment{
+            .payment-options, .box-payment{
                 display: flex;
+                flex-wrap: wrap;
+                align-items: center;
                 gap: 10px;
+            }
+            .box-payment{
                 margin: 10px 0 0 230px;
             }
         }
@@ -215,6 +224,63 @@
                     color: #71cd14;
                 }
                }
+            }
+        }
+    }
+}
+
+@media (max-width: 991px) {
+    .wrap-order {
+        .wrap-heading-order {
+            padding-inline: 16px;
+        }
+        .wrap-address-order, .wrap-order-item, .wrap-payment {
+            margin-inline: 12px;
+        }
+        .wrap-payment .content-top .box-payment {
+            margin-left: 0;
+        }
+    }
+}
+
+@media (max-width: 575px) {
+    .wrap-order {
+        .wrap-heading-order {
+            height: auto;
+            min-height: 72px;
+            span {
+                height: auto;
+                margin-left: 0;
+                font-size: 1.1rem;
+            }
+            img {
+                max-width: 110px;
+            }
+        }
+        .wrap-address-order .wrap-content-address {
+            padding: 16px;
+            .content-up, .content-down, .wrap-radio-address {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .content-down .content-right {
+                width: auto;
+                margin-left: 0;
+            }
+        }
+        .wrap-payment {
+            .payment-options > span {
+                flex-basis: 100%;
+            }
+            .content-bottom {
+                padding: 16px;
+                .wrap-bottom .box-flex {
+                    gap: 12px;
+                    .main_btn {
+                        margin-left: 0 !important;
+                        padding-inline: 30px !important;
+                    }
+                }
             }
         }
     }

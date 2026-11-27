@@ -1,60 +1,19 @@
 import React from 'react';
-import { useEffect, useState } from 'react';
+import { Modal, ModalFooter, ModalBody, Button } from 'reactstrap';
 
-import moment from 'moment';
-import { toast } from 'react-toastify';
+const DeleteShopCartModal = ({ isOpenModal, closeModal, handleDeleteShopCart, name, busy }) => (
+    <Modal isOpen={isOpenModal} className="booking-modal-container" size="md" centered
+        toggle={busy ? undefined : closeModal} labelledBy="delete-cart-title">
+        <div className="modal-header">
+            <h5 id="delete-cart-title" className="modal-title">Bạn chắc chắn muốn bỏ sản phẩm này?</h5>
+            <button onClick={closeModal} disabled={busy} type="button" className="btn btn-time" aria-label="Đóng">X</button>
+        </div>
+        <ModalBody>{name}</ModalBody>
+        <ModalFooter>
+            <Button color="primary" onClick={handleDeleteShopCart} disabled={busy}>Thực hiện</Button>
+            <Button onClick={closeModal} disabled={busy}>Hủy</Button>
+        </ModalFooter>
+    </Modal>
+);
 
-import { Modal, ModalHeader, ModalFooter, ModalBody, Button } from 'reactstrap';
-
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect,
-    useParams
-} from "react-router-dom";
-
-
-
-const DeleteShopCartModal = (props) => {
-
-    let handleCloseModal = () => {
-        props.closeModal()
-    }
-    let handleDelete = () => {
-        props.handleDeleteShopCart()
-    }
-    return (
-        <div className="">
-            <Modal isOpen={props.isOpenModal} className={'booking-modal-container'}
-                size="md" centered
-            >
-                <div className="modal-header">
-                    <h5 className="modal-title">Bạn chắc chắn muốn bỏ sản phẩm này?</h5>
-                    <button onClick={handleCloseModal} type="button" className="btn btn-time" aria-label="Close">X</button>
-                </div>
-                <ModalBody>
-                    <div style={{ padding: '10px 20px', fontSize: '20px' }} className="row">
-                        {props.name}
-
-                    </div>
-                </ModalBody>
-                <ModalFooter>
-                    <Button
-                        color="primary"
-                        onClick={handleDelete}
-                    >
-                        Thực hiện
-                    </Button>
-                    {' '}
-                    <Button onClick={handleCloseModal}>
-                        Hủy
-                    </Button>
-                </ModalFooter>
-            </Modal>
-
-        </div >
-    )
-}
 export default DeleteShopCartModal;

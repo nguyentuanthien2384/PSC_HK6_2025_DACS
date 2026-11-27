@@ -15,7 +15,13 @@
 .ks-messenger .ks-discussions {
     background: #fff;
     width: 340px;
+    min-width: 0;
     border-right: 1px solid #dee0e1
+}
+
+.ks-messenger .ks-discussions > .ks-body {
+    max-height: 400px;
+    overflow-y: auto;
 }
 
 .ks-messenger .ks-discussions>.ks-search {
@@ -218,6 +224,7 @@
     -webkit-flex-grow: 1;
     -ms-flex-positive: 1;
     flex-grow: 1;
+    min-width: 0;
     background: #fff
 }
 
@@ -273,6 +280,7 @@
     flex-direction: column;
     gap: 14px;
     background: #f8fafc;
+    max-height: 479px;
 }
 
 .ks-messenger .ks-messages>.ks-body .ks-items>.ks-separator,
@@ -492,7 +500,6 @@
 .ks-messenger .ks-messages>.ks-footer>.ks-controls,
 .ks-messenger__messages>.ks-footer>.ks-controls {
     text-align: right;
-    width: 207px;
     display: -webkit-box;
     display: -webkit-flex;
     display: -ms-flexbox;
@@ -505,33 +512,37 @@
 }
 
 @media screen and (max-width:800px) {
+    .ks-messenger {
+        flex-direction: column;
+        gap: 12px;
+    }
     .ks-messenger .ks-discussions {
-        width: 100%
-    }
-    .ks-messenger .ks-messages,
-    .ks-messenger__messages {
-        position: fixed;
-        top: 120px;
-        bottom: 0;
-        z-index: 2;
-        height: calc(100% - 120px);
         width: 100%;
-        right: -1000px
+        border-right: 0;
     }
-    .ks-messenger .ks-messages.ks-open,
-    .ks-messenger__messages.ks-open {
-        right: 0;
-        transition: right .2s ease
+    .ks-messenger .ks-discussions > .ks-body {
+        max-height: 180px;
+    }
+    .ks-messenger .ks-messages > .ks-body {
+        max-height: min(340px, 50dvh);
+    }
+    .ks-messenger .ks-messages > .ks-body .ks-items {
+        max-height: min(340px, 50dvh);
+    }
+    .ks-messenger .ks-messages > .ks-body .ks-item > .ks-body > .ks-header {
+        flex-wrap: wrap;
     }
 }
 
 @media screen and (max-width:560px) {
     .ks-messenger .ks-messages>.ks-footer,
     .ks-messenger__messages>.ks-footer {
-        flex-direction: column
+        gap: 8px;
+        padding: 12px;
     }
     .ks-messenger .ks-messages>.ks-footer textarea,
     .ks-messenger__messages>.ks-footer textarea {
-        margin-bottom: 20px
+        margin: 0;
+        min-width: 0;
     }
 }

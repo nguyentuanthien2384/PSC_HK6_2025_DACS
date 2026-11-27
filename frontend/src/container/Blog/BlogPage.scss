@@ -1,0 +1,43 @@
+.blog_right_sidebar .blog-category-filter {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #555;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover, &[aria-pressed='true'] {
+        color: #427a08;
+    }
+
+    &[aria-pressed='true'] {
+        font-weight: 700;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #427a08;
+        outline-offset: 3px;
+    }
+}
+
+.blog_area .blog-cover-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 7 / 5;
+    object-fit: cover;
+}
+
+.blog_details .excert img {
+    max-width: 100%;
+    height: auto;
+}
+
+.comment-form .main_btn:disabled {
+    opacity: .65;
+    cursor: default;
+}

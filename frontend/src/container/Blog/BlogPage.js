@@ -9,6 +9,7 @@ import {
     getFeatureBlog,
 } from "../../services/userService";
 import { Link } from "react-router-dom";
+import './BlogPage.scss';
 function BlogPage(props) {
     const [dataBlog, setdataBlog] = useState([]);
     const [dataFeatureBlog, setdataFeatureBlog] = useState([]);
@@ -54,14 +55,13 @@ function BlogPage(props) {
     let handleClickCategory = (code) => {
         setnumberPage(0);
         setsubjectId(code);
-        setkeyword('');
     };
     let handleSearchBlog = (text) => {
         setnumberPage(0);
         setkeyword(text.trim());
     };
     let handleOnchangeSearch = (keyword) => {
-        if (keyword === "") {
+        if (!keyword.trim()) {
             setnumberPage(0);
             setkeyword('');
         }
@@ -134,6 +134,7 @@ function BlogPage(props) {
                             handleSearchBlog={handleSearchBlog}
                             dataFeatureBlog={dataFeatureBlog}
                             isPage={true}
+                            subjectId={subjectId}
                             handleClickCategory={handleClickCategory}
                             data={dataSubject}
                         />

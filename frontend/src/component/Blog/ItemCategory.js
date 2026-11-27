@@ -1,23 +1,17 @@
 import React from "react";
 
-function ItemCategory(props) {
-    let handleClickCategory = (code) => {
-        props.handleClickCategory(code);
-    };
+function ItemCategory({ active, onSelect, data }) {
     return (
         <li>
-            <a
-                style={{ cursor: "pointer" }}
-                onClick={() => handleClickCategory(props.data.code)}
-                class={
-                    props.data.code === props.activeLinkId
-                        ? "d-flex activeCategory"
-                        : "d-flex"
-                }
+            <button
+                type="button"
+                className="blog-category-filter"
+                aria-pressed={active}
+                onClick={() => onSelect(data.code)}
             >
-                <p>{props.data.value}</p>
-                <p>({props.data.countPost})</p>
-            </a>
+                <span>{data.value}</span>
+                {data.countPost != null && <span>({data.countPost})</span>}
+            </button>
         </li>
     );
 }

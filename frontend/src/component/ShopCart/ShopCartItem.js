@@ -22,8 +22,8 @@ function ShopCartItem(props) {
             toast.error("Số lượng phải là số nguyên không âm"); setquantity(props.quantity); return;
         }
         if (next === '') { setquantity(props.quantity); return; }
-        if (Number(next) === Number(props.quantity)) return;
-        if (next === "0") {
+        if (Number(next) === Number(props.quantity)) { setquantity(props.quantity); return; }
+        if (Number(next) === 0) {
 
             setisOpenModal(true)
         } else {
@@ -42,7 +42,7 @@ function ShopCartItem(props) {
                 if (res && res.errCode === 0) {
 
 
-                    dispatch(getItemCartStart(props.userId))
+                    await dispatch(getItemCartStart(props.userId))
 
                 } else {
                     toast.error(res?.errMessage || 'Không thể cập nhật giỏ hàng.')
@@ -114,11 +114,11 @@ function ShopCartItem(props) {
                 <h5 style={{ color: '#71cd14' }}>{CommonUtils.formatter.format(quantity * props.price)}</h5>
             </td>
             {props.isOrder === false &&
-                <>
-                    <td className="link-delete" onClick={() => setisOpenModal(true)}>Xóa</td>
+                <td className="link-delete">
+                    <button type="button" onClick={() => setisOpenModal(true)}>Xóa</button>
                     <DeleteShopCartModal handleDeleteShopCart={handleDeleteShopCart} name={props.name} isOpenModal={isOpenModal}
-                        closeModal={closeModal} />
-                </>
+                        closeModal={closeModal} busy={busy} />
+                </td>
 
             }
 

@@ -1,29 +1,33 @@
-.voucher-container{
-    display: flex;
-    justify-content: center;
-    flex-direction: column;
-    align-items: center;
-    .voucher-banner{
+.voucher-container {
+    width: min(1200px, calc(100% - 2rem));
+    margin: 0 auto;
+
+    .voucher-banner {
         display: flex;
-        justify-content: center;
         flex-direction: column;
         align-items: center;
-        .photo-banner{
-            width: 1200px;
-            height: 598px;
-            object-fit: cover;
 
+        img {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .photo-banner {
+            width: 100%;
         }
     }
-    .voucher-list{
-        width: 1200px;
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 20px;
-        
+
+    .voucher-catalog {
+        padding: 2rem 0 3rem;
     }
-    .box-pagination{
-        margin-top: 40px;
+
+    .voucher-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+        gap: 1.25rem;
+    }
+
+    .box-pagination {
+        margin-top: 2rem;
     }
 }

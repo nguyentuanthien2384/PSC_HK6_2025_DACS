@@ -396,7 +396,7 @@ function OrderHomePage(props) {
                                                     />
                                                     <label
                                                         className="form-check-label"
-                                                        for={`typeshipRadios${index}`}
+                                                        htmlFor={`typeshipRadios${index}`}
                                                     >
                                                         {item.type} -{" "}
                                                         {CommonUtils.formatter.format(
@@ -416,6 +416,7 @@ function OrderHomePage(props) {
                                             height="20px"
                                             style={{ marginLeft: "-3px" }}
                                             src={storeVoucherLogo}
+                                            alt=""
                                         ></img>
                                         <span className="name-easier">
                                             Easier voucher
@@ -478,9 +479,9 @@ function OrderHomePage(props) {
                 </div>
                 <div className="wrap-payment">
                     <div className="content-top">
-                        <div style={{ display: "flex", gap: "10px" }}>
-                            <span>Phương Thức Thanh Toán</span>
-                            <div
+                        <div className="payment-options" role="group" aria-labelledby="payment-method-title">
+                            <span id="payment-method-title">Phương Thức Thanh Toán</span>
+                            <button type="button" aria-pressed={activeTypePayment === 1}
                                 onClick={() => setactiveTypePayment(1)}
                                 className={
                                     activeTypePayment === 1
@@ -489,9 +490,9 @@ function OrderHomePage(props) {
                                 }
                             >
                                 Thanh toán Online
-                            </div>
+                            </button>
 
-                            <div
+                            <button type="button" aria-pressed={activeTypePayment === 0}
                                 onClick={() => setactiveTypePayment(0)}
                                 className={
                                     activeTypePayment === 0
@@ -500,11 +501,11 @@ function OrderHomePage(props) {
                                 }
                             >
                                 Thanh toán khi nhận hàng
-                            </div>
+                            </button>
                         </div>
-                        {activeTypePayment != 0 && (
-                            <div className="box-payment">
-                                <div
+                        {activeTypePayment !== 0 && (
+                            <div className="box-payment" role="group" aria-label="Cổng thanh toán">
+                                <button type="button" aria-pressed={activeTypeOnlPayment === 1}
                                     onClick={() => setactiveTypeOnlPayment(1)}
                                     className={
                                         activeTypeOnlPayment === 1
@@ -513,8 +514,8 @@ function OrderHomePage(props) {
                                     }
                                 >
                                     Thanh toán PAYPAL
-                                </div>
-                                <div
+                                </button>
+                                <button type="button" aria-pressed={activeTypeOnlPayment === 2}
                                     onClick={() => setactiveTypeOnlPayment(2)}
                                     className={
                                         activeTypeOnlPayment === 2
@@ -523,7 +524,7 @@ function OrderHomePage(props) {
                                     }
                                 >
                                     Thanh toán VNPAY
-                                </div>
+                                </button>
                             </div>
                         )}
                     </div>

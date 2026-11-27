@@ -34,7 +34,12 @@ function createNotificationService(db) {
         const offset = query.offset === undefined ? 0 : Number(query.offset);
         if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Phân trang không hợp lệ.');
         const [{ rows, count }, unreadCount] = await Promise.all([
-            db.Notification.findAndCountAll({ where: { userId: id }, attributes: { exclude: ['dedupeKey', 'updatedAt', 'userId'] }, order: [['id', 'DESC']], limit, offset, raw: true }),
+            db.Notification.findAndCountAll({
+                where: { userId: id },
+                attributes: { exclude: ['dedupeKey', 'updatedAt', 'userId'] },
+                order: [['createdAt', 'DESC'], ['id', 'DESC']],
+                limit, offset, raw: true,
+            }),
             db.Notification.count({ where: { userId: id, readAt: null } }),
         ]);
         return { errCode: 0, data: rows, count, unreadCount };

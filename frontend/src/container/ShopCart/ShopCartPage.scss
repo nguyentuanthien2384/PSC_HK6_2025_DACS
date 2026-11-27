@@ -75,9 +75,46 @@
 }
 .link-delete{
     text-align: center;
-    cursor: pointer;
 
-    &:hover{
-        color: #71cd14;
+    button {
+        color: inherit;
+        background: none;
+        border: 0;
+        &:hover {
+            color: #71cd14;
+        }
+        &:focus-visible {
+            outline: 2px solid #0055aa;
+            outline-offset: 2px;
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .box-shopcart-bottom, .box-shipping {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .box-shopcart-bottom {
+        .content-right, .content-left .wrap-voucher, .content-left .wrap-note {
+            flex-wrap: wrap;
+        }
+        .content-left {
+            width: 100%;
+            .wrap-voucher {
+                gap: 8px;
+                .name-easier, .choose-voucher {
+                    margin-left: 0;
+                }
+            }
+            .wrap-note {
+                gap: 8px;
+                padding-inline: 10px;
+                input {
+                    max-width: 100%;
+                }
+            }
+        }
     }
 }

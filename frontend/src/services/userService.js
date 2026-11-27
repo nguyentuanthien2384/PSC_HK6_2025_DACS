@@ -249,8 +249,8 @@ const deleteVoucherService = (data) => {
 const getDetailVoucherByIdService = (id) => {
     return axios.get(`/api/get-detail-voucher`, { params: { id: id } })
 }
-const getAllVoucher = (data) => {
-    return axios.get(`/api/get-all-voucher`, { params: { limit: data.limit, offset: data.offset } })
+const getAllVoucher = ({ limit, offset, signal } = {}) => {
+    return axios.get(`/api/get-all-voucher`, { params: { limit, offset }, signal })
 }
 const saveUserVoucherService = (data) => {
     return axios.post(`/api/save-user-voucher`, data)

@@ -11,12 +11,12 @@ import NotificationsBell from "../../component/Notifications/NotificationsBell";
 const navigationClassName = ({ isActive }) => `nav-link${isActive ? ' active selected' : ''}`;
 const navigationStyle = ({ isActive }) => isActive ? { color: '#71cd14' } : undefined;
 
-const Header = (props) => {
+const Header = () => {
     const [user, setUser] = useState({});
     const [menuExpanded, setMenuExpanded] = useState(false);
     const { pathname } = useLocation();
     const dispatch = useDispatch();
-    let dataCart = useSelector((state) => state.shopcart.listCartItem);
+    const dataCart = useSelector((state) => state.shopcart.listCartItem);
     const menuRef = useRef(null);
 
     useLayoutEffect(() => { setMenuExpanded(false); }, [pathname]);
@@ -58,9 +58,8 @@ const Header = (props) => {
             <div className="main_menu" ref={menuRef}>
                 <div className="container">
                     <nav className="navbar navbar-expand-lg navbar-light w-100">
-                        {/* Brand and toggle get grouped for better mobile display */}
                         <NavLink to="/" className="navbar-brand logo_h">
-                            <img src="/resources/img/logo.png" alt="" />
+                            <img src="/resources/img/logo.png" alt="Eiser" />
                         </NavLink>
                         <button
                             className="navbar-toggler"
@@ -74,100 +73,48 @@ const Header = (props) => {
                             <span className="icon-bar" />
                             <span className="icon-bar" />
                         </button>
-                        {/* Collect the nav links, forms, and other content for toggling */}
                         <div
-                            className={`collapse navbar-collapse offset w-100${menuExpanded ? ' show' : ''}`}
+                            className={`collapse navbar-collapse${menuExpanded ? ' show' : ''}`}
                             id="navbarSupportedContent"
                         >
-                            <div className="row w-100 mr-0">
-                                <div className="col-lg-9 pr-0">
-                                    <ul className="nav navbar-nav center_nav pull-right">
-                                        <li className="nav-item">
-                                            <NavLink
-                                                end
-                                                to="/"
-                                                className={navigationClassName}
-                                                style={navigationStyle}
-                                            >
-                                                Trang chủ
-                                            </NavLink>
-                                        </li>
-                                        <li className="nav-item ">
-                                            <NavLink
-                                                to="/shop"
-                                                className={navigationClassName}
-                                                style={navigationStyle}
-                                            >
-                                                Cửa hàng
-                                            </NavLink>
-                                        </li>
-                                        <li className="nav-item ">
-                                            <NavLink
-                                                to="/blog"
-                                                className={navigationClassName}
-                                                style={navigationStyle}
-                                            >
-                                                Tin tức
-                                            </NavLink>
-                                        </li>
-                                        <li className="nav-item">
-                                            <NavLink
-                                                to="/voucher"
-                                                className={navigationClassName}
-                                                style={navigationStyle}
-                                            >
-                                                Giảm giá
-                                            </NavLink>
-                                        </li>
-                                        <li className="nav-item">
-                                            <NavLink
-                                                to="/about"
-                                                className={navigationClassName}
-                                                style={navigationStyle}
-                                            >
-                                                Giới thiệu
-                                            </NavLink>
-                                        </li>
-                                        {user?.roleId === "R3" && <li className="nav-item"><NavLink to="/shipper" className={navigationClassName} style={navigationStyle}>Giao hàng</NavLink></li>}
-                                    </ul>
-                                </div>
-                                <div className="col-lg-3 pr-0">
-                                    <ul className="nav navbar-nav navbar-right right_nav pull-right">
-                                        {user?.id && <li className="nav-item"><NotificationsBell /></li>}
-                                        <li className="nav-item">
-                                            <Link
-                                                to={"/user/messenger"}
-                                                className="icons"
-                                            >
-                                                <i className="fa-brands fa-facebook-messenger"></i>
-                                            </Link>
-                                        </li>
-                                        <li className="nav-item">
-                                            <Link
-                                                to={"/shopcart"}
-                                                className="icons"
-                                            >
-                                                <i className="ti-shopping-cart" />
-                                            </Link>
-                                            <span className="box-quantity-cart">
-                                                {dataCart && dataCart.length}
-                                            </span>
-                                        </li>
-                                        <li className="nav-item">
-                                            <Link
-                                                to={profileLink}
-                                                className="icons"
-                                            >
-                                                <i
-                                                    className="ti-user"
-                                                    aria-hidden="true"
-                                                />
-                                            </Link>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
+                            <ul className="nav navbar-nav center_nav">
+                                <li className="nav-item">
+                                    <NavLink end to="/" className={navigationClassName} style={navigationStyle}>Trang chủ</NavLink>
+                                </li>
+                                <li className="nav-item">
+                                    <NavLink to="/shop" className={navigationClassName} style={navigationStyle}>Cửa hàng</NavLink>
+                                </li>
+                                <li className="nav-item">
+                                    <NavLink to="/blog" className={navigationClassName} style={navigationStyle}>Tin tức</NavLink>
+                                </li>
+                                <li className="nav-item">
+                                    <NavLink to="/voucher" className={navigationClassName} style={navigationStyle}>Giảm giá</NavLink>
+                                </li>
+                                <li className="nav-item">
+                                    <NavLink to="/about" className={navigationClassName} style={navigationStyle}>Giới thiệu</NavLink>
+                                </li>
+                                {user?.roleId === "R3" && <li className="nav-item"><NavLink to="/shipper" className={navigationClassName} style={navigationStyle}>Giao hàng</NavLink></li>}
+                            </ul>
                         </div>
+                        <ul className="header-actions">
+                            {user?.id && <li><NotificationsBell /></li>}
+                            <li>
+                                <Link to="/user/messenger" className="header-action" aria-label="Tin nhắn">
+                                    <i className="ti-comment-alt" aria-hidden="true" />
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to="/shopcart" className="header-action" aria-label={`Giỏ hàng${dataCart?.length ? `, ${dataCart.length} sản phẩm` : ''}`}>
+                                    <i className="ti-shopping-cart" aria-hidden="true" />
+                                    {dataCart?.length > 0 && <span className="box-quantity-cart" aria-hidden="true">{dataCart.length}</span>}
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to={profileLink} className="header-action" aria-label={user?.id ? 'Tài khoản' : 'Đăng nhập'}>
+                                    <i className="ti-user" aria-hidden="true" />
+                                </Link>
+                            </li>
+                        </ul>
                     </nav>
                 </div>
             </div>

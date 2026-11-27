@@ -60,9 +60,9 @@ handleSearchRoom(roomList)
             </span>
           </div>
         </div>
-        <div className="ks-body ks-scrollable jspScrollable" data-auto-height style={{height: '400px', overflowY: 'auto', padding: '0px', width: '339px'}} tabIndex={0}>
-          <div className="jspContainer" style={{width: '339px', height: '550px'}}>
-            <div className="jspPane" style={{padding: '0px', top: '0px', width: '329px'}}>
+        <div className="ks-body ks-scrollable jspScrollable" data-auto-height tabIndex={0}>
+          <div className="jspContainer">
+            <div className="jspPane">
               <ul className="ks-items">
               
                 

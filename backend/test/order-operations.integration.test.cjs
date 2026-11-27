@@ -83,6 +83,24 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     }
     const receiveBody = f => ({ orderId: f.order.id, inspectionNote: 'Đã kiểm tra đủ sản phẩm nguyên vẹn', resellable: true });
 
+    test('notification pages rank timestamped history by newest first, with stable ties', async () => {
+        const { buyer, order } = await fixture();
+        const create = (suffix, createdAt) => db.Notification.create({
+            userId: buyer.id, orderId: order.id, type: 'TEST', title: 'Cập nhật đơn hàng', message: 'Thông báo kiểm thử',
+            link: `/user/order/${buyer.id}`, dedupeKey: `test-order:${order.id}:${suffix}`, createdAt,
+        });
+        const recent = new Date('2026-01-02T00:00:00Z');
+        const first = await create(1, recent);
+        const second = await create(2, recent);
+        const older = await create(3, new Date('2026-01-01T00:00:00Z'));
+
+        const page = okay(await call('/api/notifications?limit=2', buyer));
+        assert.deepEqual(page.data.map(row => row.id), [second.id, first.id]);
+        assert.equal(page.unreadCount, 3);
+        const next = okay(await call('/api/notifications?limit=2&offset=2', buyer));
+        assert.deepEqual(next.data.map(row => row.id), [older.id]);
+    });
+
     test('COD return HTTP flow persists one request, one warehouse credit and honest manual refund with owner-only notifications', async () => {
         const f = await fixture();
         assert.equal(await commerce.availableStock(f.variant.id), 8);

@@ -2,6 +2,8 @@ import db from '../models';
 import { Op } from 'sequelize';
 
 const admin = user => user && ['R1', 'R4'].includes(user.roleId);
+const canAccessRoom = (room, user) => Boolean(room && user &&
+  (admin(user) || [room.userOne, room.userTwo].some(id => String(id) === String(user.id))));
 const missing = () => ({ errCode: 1, errMessage: 'Thiếu thông tin bắt buộc.' });
 const denied = () => ({ errCode: 403, errMessage: 'Bạn không có quyền truy cập cuộc trò chuyện này.' });
 const safeUser = async id => {
@@ -12,8 +14,7 @@ const safeUser = async id => {
 const getRoomForUser = async (roomId, user) => {
   if (!user || !roomId) return null;
   const room = await db.RoomMessage.findByPk(roomId, { raw: true });
-  if (!room || (!admin(user) && ![room.userOne, room.userTwo].some(id => String(id) === String(user.id)))) return null;
-  return room;
+  return canAccessRoom(room, user) ? room : null;
 };
 
 const createNewRoom = async (data, user) => {
@@ -67,4 +68,4 @@ const listRoomOfAdmin = async user => {
   if (!admin(user)) return denied();
   return decorateRooms(await db.RoomMessage.findAll({ order: [['updatedAt', 'DESC']], raw: true }));
 };
-module.exports = { createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getRoomForUser };
+module.exports = { createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getRoomForUser, canAccessRoom };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DetailBlog from './DetailBlog';
 import { setAuth } from '../../utils/token';
 import { createNewcommentService, getDetailBlogByIdService, getAllcommentByBlogIdService, getAllCategoryBlogService, getFeatureBlog } from '../../services/userService';
@@ -15,7 +15,6 @@ jest.mock('../../services/userService', () => ({
 }));
 jest.mock('../../component/Blog/RightBlog', () => () => null);
 jest.mock('../../component/Blog/CommentBlog', () => ({ content }) => <p>{content}</p>);
-jest.mock('../../component/Blog/CommentFormBlog', () => ({ handleAddComment }) => <button onClick={() => handleAddComment('Bình luận mới')}>Gửi bình luận</button>);
 
 const blog = title => ({ errCode: 0, data: { title, contentHTML: '<p>Nội dung</p>' } });
 const comments = content => ({ errCode: 0, data: [{ id: 1, content, user: { firstName: 'A', lastName: 'B' } }] });
@@ -62,7 +61,8 @@ test('a comment completed after navigating away cannot refresh the new article w
     createNewcommentService.mockReturnValue(submission.promise);
     const { rerender } = render(<DetailBlog />);
     await screen.findByText('Bài viết đầu');
-    fireEvent.click(screen.getByText('Gửi bình luận'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Lời bình luận' }), { target: { value: 'Bình luận mới' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lời bình luận' }));
     getDetailBlogByIdService.mockResolvedValue(blog('Bài viết thứ hai'));
     getAllcommentByBlogIdService.mockResolvedValue(comments('Bình luận thứ hai'));
     mockBlogId = '2';
@@ -72,6 +72,20 @@ test('a comment completed after navigating away cannot refresh the new article w
     await act(async () => submission.resolve({ errCode: 0 }));
     expect(getAllcommentByBlogIdService).toHaveBeenCalledTimes(reads);
     expect(screen.getByText('Bình luận thứ hai')).toBeInTheDocument();
+});
+
+test('keeps the comment draft after a failed submission and clears it after a successful retry', async () => {
+    setAuth('token', { id: 4, roleId: 'R2' });
+    createNewcommentService.mockRejectedValueOnce(new Error('Mất kết nối')).mockResolvedValueOnce({ errCode: 0 });
+    render(<DetailBlog />);
+    const field = await screen.findByRole('textbox', { name: 'Lời bình luận' });
+    fireEvent.change(field, { target: { value: '  Bình luận mới  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lời bình luận' }));
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(field).toHaveValue('  Bình luận mới  ');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lời bình luận' }));
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(createNewcommentService).toHaveBeenLastCalledWith({ content: 'Bình luận mới', blogId: '1', userId: 4 });
 });
 
 test('failed article loading offers a working retry instead of an empty article', async () => {
