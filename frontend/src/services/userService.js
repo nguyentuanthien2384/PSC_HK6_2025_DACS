@@ -455,3 +455,6 @@ export {
 }
 export const sendForgotPasswordEmail = data => axios.post("/api/send-forgotpassword-email", data);
 export const resetPassword = data => axios.post("/api/forgotpassword-email", data);
+export const getPaymentMethods = ({ signal } = {}) => axios.get('/api/payment-methods', { signal });
+export const paymentOrderZaloPayService = (data) => axios.post('/api/payment-order-zalopay', data);
+export const paymentOrderZaloPaySuccessService = (data) => axios.post('/api/payment-success-zalopay', data);

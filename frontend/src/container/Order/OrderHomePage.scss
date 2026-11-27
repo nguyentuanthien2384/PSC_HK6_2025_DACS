@@ -174,24 +174,29 @@
                     color: #71cd14;
                     border-color: #71cd14;
                 }
-                &.activeOnl{
-                    color: #fc7f0b;
-                    border-color: #fc7f0b;
-                }
                 &:focus-visible {
                     outline: 2px solid #0055aa;
                     outline-offset: 2px;
                 }
+                &:disabled {
+                    color: #68706a;
+                    background: #f6f7f5;
+                    cursor: not-allowed;
+                }
+                small {
+                    display: block;
+                    font-size: .75rem;
+                }
                 
             }
-            .payment-options, .box-payment{
+            .payment-options{
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 10px;
             }
-            .box-payment{
-                margin: 10px 0 0 230px;
+            .payment-method-status {
+                margin: .75rem 0 0;
             }
         }
         .content-bottom{
@@ -236,9 +241,6 @@
         }
         .wrap-address-order, .wrap-order-item, .wrap-payment {
             margin-inline: 12px;
-        }
-        .wrap-payment .content-top .box-payment {
-            margin-left: 0;
         }
     }
 }

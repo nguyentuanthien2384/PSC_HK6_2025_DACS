@@ -1,4 +1,45 @@
 /* global BigInt */
+export const paymentProviderLabels = { paypal: 'PayPal', vnpay: 'VNPay', zalopay: 'ZaloPay' };
+
+const zaloPayCheckoutKey = (userId) => `zalopay-checkout:${userId}`;
+
+export function getZaloPayCheckoutToken(userId, appTransId) {
+    if (!userId || !appTransId) return undefined;
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(zaloPayCheckoutKey(userId)));
+        return saved?.appTransId === appTransId ? saved.checkoutToken : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export function clearZaloPayCheckoutToken(userId, appTransId, checkoutToken) {
+    if (getZaloPayCheckoutToken(userId, appTransId) === checkoutToken) {
+        try { window.sessionStorage.removeItem(zaloPayCheckoutKey(userId)); } catch { /* The return URL still identifies the session. */ }
+    }
+}
+
+export function redirectToPayment(provider, result, userId) {
+    const label = paymentProviderLabels[provider];
+    const successful = result?.errCode === 0 || (provider === 'vnpay' && result?.errCode === 200);
+    if (!successful || !result.link || !result.checkoutToken) {
+        throw new Error(result?.errMessage || `Không thể khởi tạo thanh toán ${label}.`);
+    }
+    let url;
+    try { url = new URL(result.link); } catch { /* Handle malformed links below. */ }
+    if (url?.protocol !== 'https:' || url.username || url.password) {
+        throw new Error(`Địa chỉ thanh toán ${label} không hợp lệ.`);
+    }
+    if (provider === 'zalopay' && result.appTransId && userId) {
+        try {
+            window.sessionStorage.setItem(zaloPayCheckoutKey(userId), JSON.stringify({
+                appTransId: result.appTransId, checkoutToken: result.checkoutToken,
+            }));
+        } catch { /* The return URL still identifies the session. */ }
+    }
+    window.location.assign(url.href);
+}
+
 export function isDemoPayment(record) {
     if (!record || typeof record !== 'object') return false;
     return record.isDemo === true || [record.providerPaymentId, record.providerRefundId]

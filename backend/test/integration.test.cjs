@@ -14,6 +14,7 @@ if (!enabled) {
   process.env.PAYPAL_CLIENT_SECRET = '';
   process.env.VNP_TMNCODE = 'TESTCODE';
   process.env.VNP_HASHSECRET = 'integration-only-vnpay-signing-secret';
+  process.env.VNP_RETURNURL = 'http://127.0.0.1:3001/payment/vnpay_return';
   process.env.EMAIL_APP = '';
   process.env.EMAIL_APP_PASSWORD = '';
   require('@babel/register')({ cache: false });
@@ -42,8 +43,9 @@ if (!enabled) {
     base = `http://127.0.0.1:${server.address().port}`;
   });
   after(async () => { await new Promise(resolve => io.close(resolve)); await db.sequelize.close(); });
-  async function call(path, { token, method = 'GET', body } = {}) {
-    const res = await fetch(base + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  async function call(path, { token, method = 'GET', body, origin } = {}) {
+    const headers = { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(origin ? { Origin: origin } : {}) };
+    const res = await fetch(base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
     const result = await res.json();
     return { status: res.status, ...result };
   }
@@ -191,8 +193,16 @@ if (!enabled) {
   });
   test('VNPay sessions reserve stock, reject tampering, verify totals and create exactly one paid order', async () => {
     const f = await fixture(2); await add(f);
-    const started = await call('/api/payment-order-vnpay', { token: f.buyer.token, method: 'POST', body: { ...payload(f), amount: 1 } });
+    const storefront = 'http://localhost:3000';
+    const started = await call('/api/payment-order-vnpay', { token: f.buyer.token, method: 'POST', origin: storefront, body: { ...payload(f), amount: 1, bankCode: 'ncb' } });
     assert.equal(started.errCode, 0); assert.equal(started.totalPrice, 220000); assert.equal(await commerce.availableStock(f.variant.id), 0);
+    const checkout = new URL(started.link);
+    const returnUrl = new URL(checkout.searchParams.get('vnp_ReturnUrl'));
+    assert.equal(returnUrl.origin, storefront);
+    assert.equal(returnUrl.pathname, '/payment/vnpay_return');
+    assert.equal(returnUrl.searchParams.get('checkoutToken'), started.checkoutToken);
+    assert.equal(checkout.searchParams.get('vnp_IpAddr'), '127.0.0.1');
+    assert.equal(checkout.searchParams.get('vnp_BankCode'), 'NCB');
     const params = { vnp_TmnCode: 'TESTCODE', vnp_TxnRef: started.checkoutToken, vnp_Amount: '22000000', vnp_ResponseCode: '00', vnp_TransactionStatus: '00', vnp_TransactionNo: String(Date.now()) };
     const callback = { ...params, checkoutToken: started.checkoutToken, vnp_SecureHash: signVnpay(params, process.env.VNP_HASHSECRET) };
     const bad = await call('/api/payment-order-vnpay-success', { token: f.buyer.token, method: 'POST', body: { ...callback, vnp_Amount: '100' } });

@@ -1,16 +1,16 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PaymentResult from './PaymentResult';
-import { paymentOrderSuccessService, paymentOrderVnpaySuccessService } from '../services/userService';
+import { paymentOrderSuccessService, paymentOrderVnpaySuccessService, paymentOrderZaloPaySuccessService } from '../services/userService';
 
 let mockSearch = '?checkoutToken=checkout-12&token=PAYPAL-V2-ORDER';
 const mockDispatch = jest.fn();
 jest.mock('react-router-dom', () => ({ useLocation: () => ({ search: mockSearch }), Link: ({ children, to }) => <a href={to}>{children}</a> }), { virtual: true });
 jest.mock('react-redux', () => ({ useDispatch: () => mockDispatch }));
-jest.mock('../services/userService', () => ({ paymentOrderSuccessService: jest.fn(), paymentOrderVnpaySuccessService: jest.fn() }));
+jest.mock('../services/userService', () => ({ paymentOrderSuccessService: jest.fn(), paymentOrderVnpaySuccessService: jest.fn(), paymentOrderZaloPaySuccessService: jest.fn() }));
 jest.mock('../action/ShopCartAction', () => ({ ChooseVoucherStart: payload => ({ type: 'voucher/reset', payload }), getItemCartStart: id => ({ type: 'cart/load', id }) }));
 jest.mock('../utils/token', () => ({ getUser: () => ({ id: 7 }) }));
-beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); localStorage.setItem('orderData', 'pending checkout'); mockSearch = '?checkoutToken=checkout-12&token=PAYPAL-V2-ORDER'; paymentOrderSuccessService.mockResolvedValue({ errCode: 0, status: 'COMPLETED', orderId: 12 }); paymentOrderVnpaySuccessService.mockResolvedValue({ errCode: 0, status: 'COMPLETED', orderId: 12 }); });
+beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); localStorage.setItem('orderData', 'pending checkout'); mockSearch = '?checkoutToken=checkout-12&token=PAYPAL-V2-ORDER'; paymentOrderSuccessService.mockResolvedValue({ errCode: 0, status: 'COMPLETED', orderId: 12 }); paymentOrderVnpaySuccessService.mockResolvedValue({ errCode: 0, status: 'COMPLETED', orderId: 12 }); paymentOrderZaloPaySuccessService.mockResolvedValue({ errCode: 0, status: 'COMPLETED', orderId: 12 }); });
 
 test('PayPal v2 return maps token to paymentId without requiring legacy PayerID', async () => {
     render(<React.StrictMode><PaymentResult provider="paypal" /></React.StrictMode>);
@@ -64,6 +64,40 @@ test('gateway failure permits retry and only verified completion clears pending 
     await screen.findByRole('heading', { name: 'Thanh toán thành công' });
     expect(paymentOrderVnpaySuccessService).toHaveBeenCalledTimes(2);
     expect(localStorage.getItem('orderData')).toBeNull();
+});
+
+test('VNPay uses the signed transaction reference when a return has no custom checkout parameter', async () => {
+    mockSearch = '?vnp_TxnRef=checkout-12&vnp_Amount=100000&vnp_ResponseCode=00&vnp_SecureHash=signed';
+    render(<PaymentResult provider="vnpay" />);
+    await screen.findByRole('heading', { name: 'Thanh toán thành công' });
+    expect(paymentOrderVnpaySuccessService).toHaveBeenCalledWith({ checkoutToken: 'checkout-12', vnp_TxnRef: 'checkout-12', vnp_Amount: '100000', vnp_ResponseCode: '00', vnp_SecureHash: 'signed' });
+});
+
+test('ZaloPay waits for a verified server result even when its return says success', async () => {
+    mockSearch = '?apptransid=261127_order&checkoutToken=checkout-12&status=1&amount=100000';
+    paymentOrderZaloPaySuccessService.mockResolvedValueOnce({ errCode: 2, status: 'PENDING' });
+    render(<PaymentResult provider="zalopay" />);
+    await screen.findByText('Giao dịch đang chờ xác nhận. Vui lòng thử lại sau.');
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(paymentOrderZaloPaySuccessService).toHaveBeenCalledWith({ checkoutToken: 'checkout-12', apptransid: '261127_order' });
+    fireEvent.click(screen.getByRole('button', { name: 'Thử xác nhận lại' }));
+    await screen.findByRole('heading', { name: 'Thanh toán thành công' });
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'cart/load', id: 7 });
+});
+
+test('ZaloPay restores only the checkout belonging to the current account and returned transaction', async () => {
+    sessionStorage.setItem('zalopay-checkout:3', JSON.stringify({ appTransId: '261127_other', checkoutToken: 'other-user' }));
+    sessionStorage.setItem('zalopay-checkout:7', JSON.stringify({ appTransId: '261127_order', checkoutToken: 'current-checkout' }));
+    mockSearch = '?apptransid=261127_other';
+    const { rerender } = render(<PaymentResult provider="zalopay" />);
+    await screen.findByText(/Không tìm thấy phiên thanh toán/);
+    expect(paymentOrderZaloPaySuccessService).not.toHaveBeenCalled();
+    mockSearch = '?apptransid=261127_order';
+    rerender(<PaymentResult provider="zalopay" />);
+    await screen.findByRole('heading', { name: 'Thanh toán thành công' });
+    expect(paymentOrderZaloPaySuccessService).toHaveBeenCalledWith({ checkoutToken: 'current-checkout', apptransid: '261127_order' });
+    expect(sessionStorage.getItem('zalopay-checkout:7')).toBeNull();
+    expect(sessionStorage.getItem('zalopay-checkout:3')).toBeTruthy();
 });
 
 test('a payment response from an old return URL cannot replace a newer return result', async () => {

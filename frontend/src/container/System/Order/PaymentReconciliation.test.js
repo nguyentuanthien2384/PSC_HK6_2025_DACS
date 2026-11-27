@@ -85,6 +85,15 @@ test('changing reconciliation tabs clears an open orphan refund form', async () 
     expect(screen.queryByLabelText('Lý do hoàn tiền phiên')).not.toBeInTheDocument();
 });
 
+test('filters both transactions and refunds by ZaloPay on the server', async () => {
+    render(<PaymentReconciliation />);
+    await screen.findByRole('article');
+    fireEvent.change(screen.getByLabelText('Cổng thanh toán'), { target: { value: 'zalopay' } });
+    await waitFor(() => expect(operations.getPaymentReconciliation).toHaveBeenLastCalledWith({ limit: 50, offset: 0, provider: 'zalopay' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Khoản hoàn tiền' }));
+    await waitFor(() => expect(operations.getPaymentRefunds).toHaveBeenLastCalledWith({ limit: 50, offset: 0, provider: 'zalopay' }));
+});
+
 test('seeded demo sessions and their refunds are labelled as simulations and never offer gateway mutations', async () => {
     operations.getPaymentReconciliation.mockResolvedValue(result([
         { ...session, id: 'demo-completed', status: 'COMPLETED', providerPaymentId: 'DEMO-paypal-2' },

@@ -1,304 +1,90 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
-
 import { paymentOrderVnpayService } from "../../services/userService";
+import CommonUtils from "../../utils/CommonUtils";
+import { redirectToPayment } from "../../utils/payments";
 import "./OrderHomePage.scss";
 
-function VnpayPaymentPage(props) {
+const paymentChoices = [
+    ["VNPAYQR", "VNPAY-QR"], ["NCB", "NCB"], ["SCB", "SCB"], ["SACOMBANK", "Sacombank"],
+    ["EXIMBANK", "Eximbank"], ["MSBANK", "MSB"], ["NAMABANK", "Nam A Bank"], ["VISA", "Thẻ quốc tế"],
+    ["VNMART", "VnMart"], ["VIETINBANK", "VietinBank"], ["VIETCOMBANK", "Vietcombank"],
+    ["HDBANK", "HDBank"], ["DONGABANK", "DongA Bank"], ["TPBANK", "TPBank"], ["OJB", "OceanBank"],
+    ["BIDV", "BIDV"], ["TECHCOMBANK", "Techcombank"], ["VPBANK", "VPBank"], ["AGRIBANK", "Agribank"],
+    ["MBBANK", "MB Bank"], ["ACB", "ACB"], ["OCB", "OCB"], ["SHB", "SHB"], ["IVB", "Indovina Bank"],
+];
+
+function VnpayPaymentPage() {
+    const orderData = useLocation().state?.orderData;
+    const [bankCode, setBankCode] = useState("");
+    const [language, setLanguage] = useState("vn");
     const [submitting, setSubmitting] = useState(false);
-    const [inputValues, setInputValues] = useState({
-        orderType: "billpayment",
-        orderDescription: "",
-        bankCode: "",
-        language: "vn",
-        amount: "",
-    });
-    const location = useLocation();
-    const handleOnChange = (event) => {
-        const { name, value } = event.target;
-        if (name == "amount") {
-            return;
-        }
-        setInputValues({ ...inputValues, [name]: value });
-    };
+    const pending = useRef(false);
+
     useEffect(() => {
-        if (location.state?.orderData) {
-            setInputValues((prev) => ({
-                ...prev,
-                amount: location.state.orderData.total,
-            }));
-        }
-    }, [location]);
-    let handleOnclick = async () => {
-        if (submitting || !location.state?.orderData) return;
+        const restoreForm = (event) => {
+            if (event.persisted && pending.current === "redirecting") {
+                pending.current = false;
+                setSubmitting(false);
+            }
+        };
+        window.addEventListener("pageshow", restoreForm);
+        return () => window.removeEventListener("pageshow", restoreForm);
+    }, []);
+
+    if (!orderData) return <section className="container py-5">
+        <h2>Không tìm thấy thông tin đặt hàng</h2>
+        <Link to="/shopcart">Quay lại giỏ hàng để tiếp tục</Link>
+    </section>;
+
+    const { total, ...checkout } = orderData;
+    const submit = async (event) => {
+        event.preventDefault();
+        if (pending.current) return;
+        pending.current = true;
         setSubmitting(true);
         try {
-        let res = await paymentOrderVnpayService({
-            ...location.state.orderData,
-            orderType: inputValues.orderType,
-            orderDescription: inputValues.orderDescription,
-            bankCode: inputValues.bankCode,
-            language: inputValues.language,
-            amount: inputValues.amount,
-        });
-        if (res && (res.errCode === 0 || res.errCode === 200) && res.link) {
-            localStorage.setItem(
-                "orderData",
-                JSON.stringify({ ...location.state.orderData, checkoutToken: res.checkoutToken })
-            );
-
-            window.location.href = res.link;
-        } else { throw new Error(res.errMessage || "Không thể khởi tạo thanh toán VNPay"); }
-        } catch (error) { toast.error(error.message); }
-        finally { setSubmitting(false); }
+            const result = await paymentOrderVnpayService({ ...checkout, bankCode, language });
+            redirectToPayment("vnpay", result, checkout.userId);
+            pending.current = "redirecting";
+        } catch (error) {
+            pending.current = false;
+            setSubmitting(false);
+            toast.error(error.message || "Không thể khởi tạo thanh toán VNPay.");
+        }
     };
-    if (!location.state?.orderData) return <section className="container py-5"><h2>Không tìm thấy thông tin đặt hàng</h2><Link to="/shopcart">Quay lại giỏ hàng để tiếp tục</Link></section>;
-    return (
-        <>
-            <div className="wrap-order">
-                <div className="wrap-heading-order">
-                    <NavLink to="/" className="navbar-brand logo_h">
-                        <img src="/resources/img/logo.png" alt="" />
-                    </NavLink>
-                    <span>Thanh Toán VNPAY</span>
-                </div>
 
-                <div className="wrap-order-item">
-                    <section className="cart_area">
-                        <div className="container">
-                            <div className="cart_inner">
-                                <div className="col-md-12">
-                                    <div className="p-3 py-5">
-                                        <div className="d-flex justify-content-between align-items-center mb-3">
-                                            <h4 className="text-right">
-                                                Thông tin thanh toán
-                                            </h4>
-                                        </div>
-                                        <div className="row mt-2">
-                                            <div className="col-md-12">
-                                                <label className="labels">
-                                                    Loại hàng hóa
-                                                </label>
-                                                <select
-                                                    value={
-                                                        inputValues.orderType
-                                                    }
-                                                    onChange={(event) =>
-                                                        handleOnChange(event)
-                                                    }
-                                                    name="orderType"
-                                                    id="inputState"
-                                                    className="form-control"
-                                                >
-                                                    <option value="billpayment">
-                                                        Thanh toán hóa đơn
-                                                    </option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div className="row mt-2">
-                                            <div className="col-md-12">
-                                                <label className="labels">
-                                                    Số tiền
-                                                </label>
-                                                <input
-                                                    name="amount"
-                                                    disabled={true}
-                                                    value={inputValues.amount}
-                                                    onChange={(event) =>
-                                                        handleOnChange(event)
-                                                    }
-                                                    type="text"
-                                                    className="form-control"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="row mt-2">
-                                            <div className="col-md-12">
-                                                <label className="labels">
-                                                    Nội dung thanh toán
-                                                </label>
-                                                <input
-                                                    value={
-                                                        inputValues.orderDescription
-                                                    }
-                                                    onChange={(event) =>
-                                                        handleOnChange(event)
-                                                    }
-                                                    name="orderDescription"
-                                                    type="text"
-                                                    className="form-control"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="row mt-2">
-                                            <div className="col-md-12">
-                                                <label className="labels">
-                                                    Ngân hàng
-                                                </label>
-                                                <select
-                                                    value={inputValues.bankCode}
-                                                    onChange={(event) =>
-                                                        handleOnChange(event)
-                                                    }
-                                                    name="bankCode"
-                                                    id="inputState"
-                                                    className="form-control"
-                                                >
-                                                    <option value="">
-                                                        {" "}
-                                                        Không chọn{" "}
-                                                    </option>
-                                                    <option value="VNPAYQR">
-                                                        {" "}
-                                                        Ngân hàng VNPAYQR
-                                                    </option>
-                                                    <option value="NCB">
-                                                        {" "}
-                                                        Ngân hàng NCB
-                                                    </option>
-                                                    <option value="SCB">
-                                                        {" "}
-                                                        Ngân hàng SCB
-                                                    </option>
-                                                    <option value="SACOMBANK">
-                                                        {" "}
-                                                        Ngân hàng SACOMBANK
-                                                    </option>
-                                                    <option value="EXIMBANK">
-                                                        {" "}
-                                                        Ngân hàng EXIMBANK
-                                                    </option>
-                                                    <option value="MSBANK">
-                                                        {" "}
-                                                        Ngân hàng MSBANK
-                                                    </option>
-                                                    <option value="NAMABANK">
-                                                        {" "}
-                                                        Ngân hàng NAMABANK
-                                                    </option>
-                                                    <option value="VISA">
-                                                        {" "}
-                                                        Ngân hàng VISA
-                                                    </option>
-                                                    <option value="VNMART">
-                                                        {" "}
-                                                        Ngân hàng VNMART
-                                                    </option>
-                                                    <option value="VIETINBANK">
-                                                        {" "}
-                                                        Ngân hàng VIETINBANK
-                                                    </option>
-                                                    <option value="VIETCOMBANK">
-                                                        {" "}
-                                                        Ngân hàng VIETCOMBANK
-                                                    </option>
-                                                    <option value="HDBANK">
-                                                        {" "}
-                                                        Ngân hàng HDBANK
-                                                    </option>
-                                                    <option value="DONGABANK">
-                                                        {" "}
-                                                        Ngân hàng Dong A
-                                                    </option>
-                                                    <option value="TPBANK">
-                                                        {" "}
-                                                        Ngân hàng Tp Bank
-                                                    </option>
-                                                    <option value="OJB">
-                                                        {" "}
-                                                        Ngân hàng OceanBank
-                                                    </option>
-                                                    <option value="BIDV">
-                                                        {" "}
-                                                        Ngân hàng BIDV
-                                                    </option>
-                                                    <option value="TECHCOMBANK">
-                                                        {" "}
-                                                        Ngân hàng Techcombank
-                                                    </option>
-                                                    <option value="VPBANK">
-                                                        {" "}
-                                                        Ngân hàng VPBank
-                                                    </option>
-                                                    <option value="AGRIBANK">
-                                                        {" "}
-                                                        Ngân hàng AGRIBANK
-                                                    </option>
-                                                    <option value="MBBANK">
-                                                        {" "}
-                                                        Ngân hàng MBBank
-                                                    </option>
-                                                    <option value="ACB">
-                                                        {" "}
-                                                        Ngân hàng ACB
-                                                    </option>
-                                                    <option value="OCB">
-                                                        {" "}
-                                                        Ngân hàng OCB
-                                                    </option>
-                                                    <option value="SHB">
-                                                        {" "}
-                                                        Ngân hàng SHB
-                                                    </option>
-                                                    <option value="IVB">
-                                                        {" "}
-                                                        Ngân hàng IVB
-                                                    </option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div className="row mt-2">
-                                            <div className="col-md-12">
-                                                <label className="labels">
-                                                    Ngôn ngữ
-                                                </label>
-                                                <select
-                                                    value={inputValues.language}
-                                                    onChange={(event) =>
-                                                        handleOnChange(event)
-                                                    }
-                                                    name="language"
-                                                    id="inputState"
-                                                    className="form-control"
-                                                >
-                                                    <option value="vn">
-                                                        Tiếng Việt
-                                                    </option>
-                                                    <option value="en">
-                                                        English
-                                                    </option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        <div className="mt-3">
-                                            <button
-                                                disabled={submitting}
-                                                onClick={() => handleOnclick()}
-                                                className="btn btn-primary profile-button"
-                                                type="button"
-                                            >
-                                                {submitting ? "Đang xử lý…" : "Thanh Toán"}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
+    return <main className="wrap-order pb-5">
+        <div className="wrap-heading-order">
+            <NavLink to="/" className="navbar-brand logo_h"><img src="/resources/img/logo.png" alt="Eiser" /></NavLink>
+            <span>Thanh toán VNPay</span>
+        </div>
+        <section className="wrap-order-item" aria-labelledby="vnpay-payment-title">
+            <form className="container p-4" onSubmit={submit}>
+                <h2 id="vnpay-payment-title">Thông tin thanh toán</h2>
+                {Number.isFinite(Number(total)) && <p>Tổng dự kiến <strong>{CommonUtils.formatter.format(total)}</strong></p>}
+                <div className="form-group">
+                    <label htmlFor="vnpay-bank">Phương thức tại VNPay</label>
+                    <select id="vnpay-bank" className="form-control" value={bankCode} onChange={event => setBankCode(event.target.value)} disabled={submitting}>
+                        <option value="">Chọn tại VNPay</option>
+                        {paymentChoices.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                    </select>
                 </div>
-            </div>
-            <div
-                style={{
-                    width: "100%",
-                    height: "100px",
-                    backgroundColor: "#f5f5f5",
-                }}
-            ></div>
-        </>
-    );
+                <div className="form-group">
+                    <label htmlFor="vnpay-language">Ngôn ngữ</label>
+                    <select id="vnpay-language" className="form-control" value={language} onChange={event => setLanguage(event.target.value)} disabled={submitting}>
+                        <option value="vn">Tiếng Việt</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+                <button className="btn btn-primary mr-3" type="submit" disabled={submitting}>
+                    {submitting ? "Đang xử lý…" : "Thanh toán qua VNPay"}
+                </button>
+                <Link to={checkout.userId ? `/order/${checkout.userId}` : "/shopcart"}>Quay lại</Link>
+            </form>
+        </section>
+    </main>;
 }
 
 export default VnpayPaymentPage;

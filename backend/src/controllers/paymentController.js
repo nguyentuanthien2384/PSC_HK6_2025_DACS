@@ -11,7 +11,7 @@ module.exports = {
     vnpayIpn: async (req, res) => res.status(200).json(await gateway().vnpayIpn(req.query)),
     paypalWebhook: async (req, res, next) => {
         try {
-            const result = await gateway().paypalWebhook(req.headers, req.body);
+            const result = await gateway().paypalWebhook(req.headers, req.body, req.paypalWebhookBody);
             // Review-required captures are safely persisted, so PayPal may stop retrying.
             res.status(200).json({ received: true, status: result.status });
         } catch (error) {
@@ -19,6 +19,8 @@ module.exports = {
             next(error);
         }
     },
+    getPaymentMethods: (_req, res) => res.set('Cache-Control', 'no-store').json({ errCode: 0, data: gateway().paymentMethods() }),
+    zalopayCallback: async (req, res) => res.status(200).json(await gateway().zalopayCallback(req.body)),
     getReconciliation: authenticated(req => gateway().getReconciliation(req.query, req.user)),
     reconcileSession: authenticated(req => gateway().reconcileSession(req.body.sessionId, req.user)),
     getRefunds: authenticated(req => gateway().getRefunds(req.query, req.user)),

@@ -74,6 +74,21 @@ function apiResponse(command, overrides = {}) {
     return { ...data, vnp_SecureHash: signVnpayApi(data, command === 'querydr' ? [...VNP_RESPONSE, 'vnp_PromotionCode', 'vnp_PromotionAmount'] : VNP_RESPONSE, env.VNP_HASHSECRET) };
 }
 
+test('PayPal signature verification forwards the exact received webhook JSON bytes', async () => {
+    const f = fixture();
+    const rawEvent = Buffer.from('{\r\n  "id": "EVENT-RAW",\r\n  "event_type": "CHECKOUT.ORDER.COMPLETED",\r\n  "resource": { "id": "ORDER-TEST", "note": "Đã xác nhận" }\r\n}\r\n');
+    const parsed = JSON.parse(rawEvent);
+    f.queue.push(token, (url, request) => {
+        assert.ok(url.endsWith('/verify-webhook-signature'));
+        assert.ok(Buffer.isBuffer(request.body) && request.body.includes(rawEvent));
+        const verifierPayload = JSON.parse(request.body);
+        assert.deepEqual(verifierPayload.webhook_event, parsed);
+        assert.equal(verifierPayload.webhook_id, env.PAYPAL_WEBHOOK_ID);
+        return { verification_status: 'SUCCESS' };
+    });
+    assert.deepEqual(await f.service.paypalWebhook(headers, parsed, rawEvent), { errCode: 0, ignored: true });
+});
+
 test('VNPay IPN rejects tampered signatures, merchant mismatch and duplicated query fields before mutation', async () => {
     const f = fixture();
     assert.equal((await f.service.vnpayIpn({ ...notice(), vnp_Amount: '1' })).RspCode, '97');

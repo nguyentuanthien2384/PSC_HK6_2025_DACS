@@ -1,3 +1,5 @@
+import { isDemoPayment, paymentProviderLabels } from './payments';
+
 export const ORDER_STATUSES = {
     S3: 'Chờ xác nhận', S4: 'Chờ người giao hàng', S5: 'Đang giao hàng', S6: 'Đã giao hàng', S7: 'Đã hủy',
     S8: 'Giao không thành công', S9: 'Đang hoàn về kho', S10: 'Đã hoàn về kho',
@@ -54,7 +56,12 @@ export function paymentLabel(order) {
     if (order.paymentStatus === 'REFUNDED' || order.returnRequest?.status === 'REFUNDED') return 'Đã hoàn tiền';
     if (order.paymentStatus === 'REFUND_PENDING' || order.returnRequest?.status === 'REFUND_PENDING') return 'Chờ hoàn tiền';
     if (order.paymentStatus && order.paymentStatus !== 'PAID') return ({ PENDING: 'Chờ thanh toán', FAILED: 'Thanh toán thất bại', CANCELLED: 'Thanh toán đã hủy', EXPIRED: 'Thanh toán hết hạn' })[order.paymentStatus] || order.paymentStatus;
-    return Number(order.isPaymentOnlien) === 1 ? 'Đã thanh toán trực tuyến' : order.statusId === 'S6' ? 'Đã thu tiền khi giao hàng' : 'Tiền mặt khi nhận hàng';
+    if (Number(order.isPaymentOnlien) === 1) {
+        if (isDemoPayment(order.paymentSession)) return 'Dữ liệu thanh toán demo / mô phỏng';
+        const provider = paymentProviderLabels[order.paymentSession?.provider];
+        return provider ? `Đã thanh toán trực tuyến · ${provider}` : 'Đã thanh toán trực tuyến';
+    }
+    return order.statusId === 'S6' ? 'Đã thu tiền khi giao hàng' : 'Tiền mặt khi nhận hàng';
 }
 
 export function flattenCustomerOrders(addresses = []) {

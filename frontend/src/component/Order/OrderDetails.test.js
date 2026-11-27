@@ -11,8 +11,8 @@ test('demo payment orders have a clear simulation notice instead of a verified p
     expect(screen.queryByText('Thanh toán: Đã thanh toán trực tuyến')).not.toBeInTheDocument();
 });
 
-test('real persisted online orders keep the verified payment display', () => {
-    render(<OrderDetails order={{ ...order, paymentSession: { provider: 'paypal', status: 'COMPLETED', isDemo: false } }} />);
-    expect(screen.getByText('Thanh toán: Đã thanh toán trực tuyến')).toBeInTheDocument();
+test('real persisted online orders name the verified payment gateway', () => {
+    render(<OrderDetails order={{ ...order, paymentSession: { provider: 'zalopay', status: 'COMPLETED', isDemo: false } }} />);
+    expect(screen.getByText('Thanh toán: Đã thanh toán trực tuyến · ZaloPay')).toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
 });

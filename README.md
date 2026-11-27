@@ -6,7 +6,7 @@
 
 - Node.js 20.9 trở lên và npm (local đang dùng Node.js 24).
 - MySQL 8, một database và tài khoản có quyền tạo/cập nhật bảng.
-- SMTP và tài khoản sandbox PayPal/VNPay nếu dùng email hoặc thanh toán trực tuyến. COD hoạt động độc lập với các dịch vụ này.
+- SMTP để gửi email và tài khoản merchant sandbox cho từng cổng PayPal, VNPay hoặc ZaloPay cần thử. COD hoạt động độc lập với các dịch vụ này.
 
 ## Cài đặt và cấu hình
 
@@ -144,11 +144,13 @@ Nếu database hoặc JWT chưa được cấu hình đúng, backend báo lỗi 
 
 Điền SMTP bằng `EMAIL_APP`/`EMAIL_APP_PASSWORD` hoặc `SMTP_USER`/`SMTP_PASSWORD`; có thể cấu hình host, port, secure và sender. Gmail dùng mật khẩu ứng dụng. Link email dùng `URL_REACT`; token có mục đích, thời hạn và dùng một lần.
 
-PayPal dùng `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` và `USD_EXCHANGE_RATE`. Tỷ giá là cấu hình cửa hàng, không tự động cập nhật.
+Điền thông tin merchant vào `backend/.env.local` theo `backend/.env.example` rồi khởi động lại backend. Git bỏ qua `.env.local` và backend ưu tiên file này trước `.env`. Đặt `URL_REACT` và `CORS_ORIGINS` đúng với URL khách mở để đăng nhập. Chẳng hạn khi chạy frontend ở `http://127.0.0.1:3001`, dùng chính origin đó cho URL trả về. Trang thanh toán hiển thị cổng nào đang khả dụng và luôn cho phép chọn COD.
 
-VNPay dùng `VNP_TMNCODE`, `VNP_HASHSECRET`, `VNP_URL`, `VNP_RETURNURL`. Thiếu cấu hình sẽ báo lỗi để khách có thể chọn COD. Chưa kiểm thử giao dịch thật với nhà cung cấp hoặc gửi email thật do chưa có tài khoản dịch vụ.
+- **PayPal Sandbox** dùng `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` và `USD_EXCHANGE_RATE` để quy đổi từ VND sang USD theo tỷ giá cửa hàng. Dùng tài khoản người mua sandbox để phê duyệt. Để nhận thông báo máy chủ, đăng ký URL HTTPS `/api/payments/paypal/webhook` cho ứng dụng sandbox và điền `PAYPAL_WEBHOOK_ID` của webhook đó. [Tài liệu PayPal Orders v2](https://developer.paypal.com/api/orders/v2/)
+- **VNPay Sandbox** dùng `VNP_TMNCODE`, `VNP_HASHSECRET` và `VNP_URL`. Trong mã tham khảo, hai khóa đầu lần lượt có tên `VNP_TMN_CODE` và `VNP_HASH_SECRET`. Có thể để `VNP_RETURNURL` trống để tự lấy từ `URL_REACT`. Khi đăng ký IPN với VNPay, dùng URL HTTPS `/api/payments/vnpay/ipn` và ghi địa chỉ đó vào `VNP_IPN_URL`. [Tài liệu VNPay và dữ liệu thẻ thử](https://sandbox.vnpayment.vn/apis/vnpay-demo/)
+- **ZaloPay Sandbox** dùng `ZALOPAY_MODE=sandbox`, `ZALOPAY_APP_ID`, `ZALOPAY_KEY1` để ký yêu cầu và `ZALOPAY_KEY2` để xác thực callback. Đăng ký URL HTTPS `/api/payments/zalopay/callback` trên cổng merchant hoặc điền URL đầy đủ vào `ZALOPAY_CALLBACK_URL`. Trang trả về dùng `URL_REACT` và backend truy vấn nhà cung cấp để xác nhận kết quả. [Tài liệu ZaloPay](https://docs.zalopay.vn/docs/developer-tools/integration-guide/)
 
-Đã triển khai IPN VNPay, webhook PayPal có xác minh, đối soát nền và hoàn tiền qua cổng gốc. Phiên hết hạn nhưng đã thu tiền được giữ để đối soát, không tự tạo đơn vượt tồn. Cần tài khoản sandbox và callback HTTPS để xác nhận trực tiếp với nhà cung cấp; xem [hướng dẫn tích hợp](docs/integrations.md).
+Phiên thanh toán giữ tồn kho trong lúc chờ. Đơn được tạo khi backend xác nhận mã giao dịch, số tiền và tiền tệ. Các phiên nhận tiền sau khi hết hạn được giữ trong trang **Đối soát thanh toán / hoàn tiền** để xử lý. Dữ liệu đơn mô phỏng đánh dấu `DEMO-` chỉ dùng để trình diễn.
 
 ## Bổ sung sau rà soát ngày 12/10/2026
 

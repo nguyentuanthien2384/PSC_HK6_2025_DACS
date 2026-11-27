@@ -2,9 +2,11 @@ import db from '../models/index';
 import moment from 'moment';
 import { EXCHANGE_RATES } from '../utils/constants';
 const crypto = require('crypto');
+const { isIP } = require('node:net');
 const { Op } = require('sequelize');
 const { createCommerceService } = require('./commerceService');
 const { createDeliveryService } = require('./deliveryService');
+const { orderReference } = require('./zalopayGateway');
 const { fail, positiveInteger, resultOf, canReadOrder, encodeVnpay, signVnpay, verifyVnpay } = require('../utils/commerce');
 const commerce = createCommerceService(db);
 const delivery = createDeliveryService(db);
@@ -97,7 +99,7 @@ function configurePaypal() {
     if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET) fail('Cổng PayPal chưa được cấu hình. Vui lòng chọn thanh toán khi nhận hàng.', 3);
 }
 const paymentGateway = require('./paymentGatewayService').gateway;
-const frontendUrl = () => process.env.URL_REACT || 'http://localhost:3000';
+const frontendUrl = () => (process.env.URL_REACT || 'http://localhost:3000').replace(/\/+$/, '');
 
 async function newSession(data, provider) {
     return commerce.transaction(async tx => {
@@ -106,10 +108,18 @@ async function newSession(data, provider) {
         const currency = provider === 'paypal' ? 'USD' : 'VND';
         const exchangeRate = Number(process.env.USD_EXCHANGE_RATE || EXCHANGE_RATES.USD);
         if (provider === 'paypal' && (!Number.isFinite(exchangeRate) || exchangeRate <= 0)) fail('Tỷ giá thanh toán PayPal chưa hợp lệ.', 3);
+        if (provider === 'vnpay' && checkout.totalPrice < 5000) fail('VNPay yêu cầu giá trị thanh toán tối thiểu 5.000 ₫.', 3);
         if (provider === 'vnpay' && checkout.totalPrice > 9999999999) fail('Giá trị thanh toán vượt giới hạn của VNPay.', 3);
-        const providerAmount = provider === 'paypal' ? (checkout.totalPrice / exchangeRate).toFixed(2) : (BigInt(checkout.totalPrice) * 100n).toString();
+        const providerAmount = provider === 'paypal' ? (checkout.totalPrice / exchangeRate).toFixed(2)
+            : String(BigInt(checkout.totalPrice) * (provider === 'vnpay' ? 100n : 1n));
         if (Number(providerAmount) <= 0) fail('Giá trị thanh toán trực tuyến không hợp lệ.');
-        return db.PaymentSession.create({ id: crypto.randomUUID(), userId: checkout.userId, provider, gatewayApiVersion: provider === 'paypal' ? 'v2' : 'v1', status: 'PENDING', totalPrice: checkout.totalPrice, currency, providerAmount, checkoutData: JSON.stringify(checkout), expiresAt: new Date(Date.now() + 30 * 60 * 1000) }, { transaction: tx });
+        const id = crypto.randomUUID();
+        const createdAt = new Date();
+        const usesV2 = provider === 'paypal' || provider === 'zalopay';
+        return db.PaymentSession.create({ id, userId: checkout.userId, provider, gatewayApiVersion: usesV2 ? 'v2' : 'v1',
+            ...(provider === 'zalopay' ? { providerPaymentId: orderReference(id, createdAt) } : {}),
+            status: 'PENDING', totalPrice: checkout.totalPrice, currency, providerAmount, checkoutData: JSON.stringify(checkout),
+            createdAt, expiresAt: new Date(createdAt.getTime() + 30 * 60 * 1000) }, { transaction: tx });
     });
 }
 
@@ -137,23 +147,41 @@ function configureVnpay() {
 
 const paymentOrderVnpay = req => resultOf(async () => {
     configureVnpay();
+    let storefront, returnUrl, gatewayUrl;
+    try {
+        storefront = new URL(req.origin || frontendUrl());
+        returnUrl = new URL(process.env.VNP_RETURNURL || '/payment/vnpay_return', storefront);
+        gatewayUrl = new URL(process.env.VNP_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html');
+    } catch (_) {
+        fail('Địa chỉ thanh toán hoặc địa chỉ quay về VNPay chưa hợp lệ.', 3);
+    }
+    if (gatewayUrl.protocol !== 'https:' || gatewayUrl.username || gatewayUrl.password || !['http:', 'https:'].includes(returnUrl.protocol) || returnUrl.username || returnUrl.password) {
+        fail('Địa chỉ thanh toán hoặc địa chỉ quay về VNPay chưa hợp lệ.', 3);
+    }
+    if (returnUrl.origin !== storefront.origin) {
+        const localHosts = ['localhost', '127.0.0.1', '[::1]'];
+        if (!localHosts.includes(storefront.hostname) || !localHosts.includes(returnUrl.hostname)) fail('Địa chỉ quay về VNPay phải cùng nguồn với cửa hàng.', 3);
+        returnUrl.protocol = storefront.protocol;
+        returnUrl.hostname = storefront.hostname;
+        returnUrl.port = storefront.port;
+    }
     const session = await newSession(req.body, 'vnpay');
-    const returnUrl = new URL(process.env.VNP_RETURNURL || `${frontendUrl()}/payment/vnpay_return`);
     returnUrl.searchParams.set('checkoutToken', session.id);
     const formatDate = date => moment(date).utcOffset(7).format('YYYYMMDDHHmmss');
     session.gatewayTransactionDate = formatDate(session.createdAt || new Date());
     await session.save();
+    const ip = (req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/i, '');
     const params = {
         vnp_Version: '2.1.0', vnp_Command: 'pay', vnp_TmnCode: process.env.VNP_TMNCODE,
         vnp_Locale: req.body.language === 'en' ? 'en' : 'vn', vnp_CurrCode: 'VND', vnp_TxnRef: session.id,
         vnp_OrderInfo: `Thanh toan don hang ${session.id}`, vnp_OrderType: 'other', vnp_Amount: session.providerAmount,
-        vnp_ReturnUrl: returnUrl.toString(), vnp_IpAddr: req.ip || (req.socket && req.socket.remoteAddress) || '127.0.0.1',
+        vnp_ReturnUrl: returnUrl.toString(), vnp_IpAddr: isIP(ip) && ip.length >= 7 ? ip : '127.0.0.1',
         vnp_CreateDate: session.gatewayTransactionDate, vnp_ExpireDate: formatDate(session.expiresAt)
     };
-    if (req.body.bankCode && /^[a-z\d]{2,30}$/i.test(req.body.bankCode)) params.vnp_BankCode = req.body.bankCode;
+    if (typeof req.body.bankCode === 'string' && /^[a-z\d]{3,20}$/i.test(req.body.bankCode)) params.vnp_BankCode = req.body.bankCode.toUpperCase();
     params.vnp_SecureHash = signVnpay(params, process.env.VNP_HASHSECRET);
-    const url = process.env.VNP_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
-    return { errCode: 0, link: `${url}?${encodeVnpay(params)}`, checkoutToken: session.id, totalPrice: Number(session.totalPrice), currency: 'VND' };
+    gatewayUrl.search = encodeVnpay(params);
+    return { errCode: 0, link: gatewayUrl.toString(), checkoutToken: session.id, totalPrice: Number(session.totalPrice), currency: 'VND' };
 });
 
 function validateVnpay(data) {
@@ -163,6 +191,27 @@ function validateVnpay(data) {
 
 const paymentOrderVnpaySuccess = data => paymentGateway().completeVnpay(data);
 
+const paymentOrderZalopay = data => resultOf(async () => {
+    const gateway = paymentGateway();
+    if (!gateway.paymentMethods().zalopay) fail('Cổng ZaloPay chưa được cấu hình. Vui lòng chọn phương thức khác.', 3);
+    const returnUrl = new URL(`${frontendUrl()}/payment/zalopay_return`);
+    const session = await newSession(data, 'zalopay');
+    returnUrl.searchParams.set('checkoutToken', session.id);
+    try {
+        const { approvalUrl } = await gateway.createZalopayPayment(session, { returnUrl: returnUrl.toString() });
+        return { errCode: 0, link: approvalUrl, checkoutToken: session.id, appTransId: session.providerPaymentId,
+            totalPrice: Number(session.totalPrice), currency: 'VND' };
+    } catch (error) {
+        if (error.createRejected) {
+            await db.PaymentSession.update({ status: 'FAILED' }, { where: { id: session.id, status: 'PENDING', paidAt: null } });
+            throw error;
+        }
+        fail('Chưa xác định được kết quả khởi tạo ZaloPay. Vui lòng thử lại hoặc chọn phương thức khác.', 3);
+    }
+});
+
+const paymentOrderZalopaySuccess = data => paymentGateway().completeZalopay(data);
+
 // Compatibility endpoint verifies the gateway response; order creation is only
 // performed by paymentOrderVnpaySuccess with the persisted checkout session.
 const confirmOrderVnpay = data => resultOf(async () => {
@@ -170,4 +219,4 @@ const confirmOrderVnpay = data => resultOf(async () => {
     return { errCode: 0, errMessage: 'Chữ ký giao dịch hợp lệ.' };
 });
 
-module.exports = { createNewOrder, getAllOrders, getDetailOrderById, updateStatusOrder, getAllOrdersByUser, getAllOrdersByShipper, getAvailableOrdersForShipper, getActiveShippers, rateShipper, confirmOrder, updateImageOrder, reportDeliveryFailure, retryDelivery, startReturnToWarehouse, receiveUndeliveredReturn, paymentOrder, paymentOrderSuccess, paymentOrderVnpay, paymentOrderVnpaySuccess, confirmOrderVnpay };
+module.exports = { createNewOrder, getAllOrders, getDetailOrderById, updateStatusOrder, getAllOrdersByUser, getAllOrdersByShipper, getAvailableOrdersForShipper, getActiveShippers, rateShipper, confirmOrder, updateImageOrder, reportDeliveryFailure, retryDelivery, startReturnToWarehouse, receiveUndeliveredReturn, paymentOrder, paymentOrderSuccess, paymentOrderVnpay, paymentOrderVnpaySuccess, confirmOrderVnpay, paymentOrderZalopay, paymentOrderZalopaySuccess };

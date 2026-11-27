@@ -1,6 +1,6 @@
 import { getUser } from "../../utils/token";
-import React, { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import {
     getAllAddressUserByUserIdService,
@@ -8,6 +8,8 @@ import {
     getAllTypeShip,
     createNewOrderService,
     paymentOrderService,
+    getPaymentMethods,
+    paymentOrderZaloPayService,
 } from "../../services/userService";
 import "./OrderHomePage.scss";
 import AddressUsersModal from "../ShopCart/AdressUserModal";
@@ -23,16 +25,24 @@ import VoucherModal from "../ShopCart/VoucherModal";
 import CommonUtils from "../../utils/CommonUtils";
 import { cartSubtotal, createCheckoutPayload, discountedSubtotal } from "../../utils/checkout";
 import { preferredAddressIndex } from "../../utils/address";
+import { paymentProviderLabels, redirectToPayment } from "../../utils/payments";
+
+const onlinePaymentRequests = { paypal: paymentOrderService, zalopay: paymentOrderZaloPayService };
+const initialPaymentMethods = { loading: true, error: false, data: {} };
+
 function OrderHomePage(props) {
     const dispatch = useDispatch();
     const [dataAddressUser, setdataAddressUser] = useState([]);
     const userId = getUser()?.id;
     const navigate = useNavigate();
+    const { search } = useLocation();
+    const paymentCancelled = new URLSearchParams(search).get("paymentCancelled") === "1";
     const [addressUserId, setaddressUserId] = useState("");
 
     const [priceShip, setpriceShip] = useState(0);
     let price = 0;
     const [submitting, setSubmitting] = useState(false);
+    const orderPending = useRef(false);
     const [stt, setstt] = useState(0);
     let dataCart = useSelector((state) => state.shopcart.listCartItem);
     let dataVoucher = useSelector((state) => state.shopcart.dataVoucher);
@@ -41,9 +51,38 @@ function OrderHomePage(props) {
     const [isOpenModalAddressUser, setisOpenModalAddressUser] = useState(false);
     const [isOpenModal, setisOpenModal] = useState(false);
     const [typeShip, settypeShip] = useState([]);
-    const [activeTypePayment, setactiveTypePayment] = useState(0);
-    const [activeTypeOnlPayment, setactiveTypeOnlPayment] = useState(1);
+    const [paymentMethod, setPaymentMethod] = useState("cod");
+    const [paymentMethods, setPaymentMethods] = useState(initialPaymentMethods);
+    const [paymentMethodsRetry, setPaymentMethodsRetry] = useState(0);
     const [note, setnote] = useState("");
+    const paymentReady = paymentMethod === "cod" || paymentMethods.data[paymentMethod] === true;
+
+    useEffect(() => {
+        const controller = new AbortController();
+        setPaymentMethods(initialPaymentMethods);
+        getPaymentMethods({ signal: controller.signal }).then(response => {
+            if (controller.signal.aborted) return;
+            if (response?.errCode !== 0 || !response.data || typeof response.data !== "object") {
+                throw new Error("Thiếu thông tin phương thức thanh toán");
+            }
+            setPaymentMethods({ loading: false, error: false, data: response.data });
+        }).catch(() => {
+            if (!controller.signal.aborted) setPaymentMethods({ loading: false, error: true, data: {} });
+        });
+        return () => controller.abort();
+    }, [paymentMethodsRetry]);
+
+    useEffect(() => {
+        const restoreCheckout = (event) => {
+            if (event.persisted && orderPending.current === "redirecting") {
+                orderPending.current = false;
+                setSubmitting(false);
+            }
+        };
+        window.addEventListener("pageshow", restoreCheckout);
+        return () => window.removeEventListener("pageshow", restoreCheckout);
+    }, []);
+
     useEffect(() => {
         dispatch(getItemCartStart(userId));
         let fetchDataAddress = async () => {
@@ -133,30 +172,33 @@ function OrderHomePage(props) {
     };
 
     const handleSaveOrder = async () => {
-        if (submitting) return;
+        if (orderPending.current || !paymentReady) return;
+        orderPending.current = true;
         setSubmitting(true);
         try {
             const checkout = createCheckoutPayload({ userId, addressUserId, dataTypeShip, dataVoucher, note, dataCart });
-            if (activeTypePayment === 0) {
+            if (paymentMethod === "cod") {
                 const result = await createNewOrderService(checkout);
-                if (result.errCode !== 0) throw new Error(result.errMessage || "Không thể đặt hàng");
+                if (result?.errCode !== 0) throw new Error(result?.errMessage || "Không thể đặt hàng");
                 dispatch(getItemCartStart(userId));
                 dispatch(ChooseVoucherStart({}));
                 toast.success("Đặt hàng thành công");
                 navigate(`/user/order/${userId}`);
-            } else if (activeTypeOnlPayment === 1) {
-                const result = await paymentOrderService(checkout);
-                if (result.errCode !== 0 || !result.link) throw new Error(result.errMessage || "Không thể khởi tạo thanh toán PayPal");
-                localStorage.setItem("orderData", JSON.stringify({ ...checkout, checkoutToken: result.checkoutToken }));
-                window.location.href = result.link;
-            } else {
+            } else if (paymentMethod === "vnpay") {
                 navigate("/payment/vnpay", { state: { orderData: { ...checkout,
                     total: discountedSubtotal(cartSubtotal(dataCart), dataVoucher) + Number(dataTypeShip?.price || 0) } } });
+            } else {
+                const result = await onlinePaymentRequests[paymentMethod](checkout);
+                redirectToPayment(paymentMethod, result, userId);
+                orderPending.current = "redirecting";
             }
         } catch (error) {
-            toast.error(error.message);
+            toast.error(error.message || "Chưa thể đặt hàng. Vui lòng thử lại.");
         } finally {
-            setSubmitting(false);
+            if (orderPending.current !== "redirecting") {
+                orderPending.current = false;
+                setSubmitting(false);
+            }
         }
     };
     return (
@@ -479,54 +521,33 @@ function OrderHomePage(props) {
                 </div>
                 <div className="wrap-payment">
                     <div className="content-top">
+                        {paymentCancelled && <p role="status">Bạn đã hủy thanh toán PayPal. Đơn hàng chưa được xác nhận.</p>}
                         <div className="payment-options" role="group" aria-labelledby="payment-method-title">
-                            <span id="payment-method-title">Phương Thức Thanh Toán</span>
-                            <button type="button" aria-pressed={activeTypePayment === 1}
-                                onClick={() => setactiveTypePayment(1)}
-                                className={
-                                    activeTypePayment === 1
-                                        ? "box-type-payment active"
-                                        : "box-type-payment"
-                                }
-                            >
-                                Thanh toán Online
-                            </button>
-
-                            <button type="button" aria-pressed={activeTypePayment === 0}
-                                onClick={() => setactiveTypePayment(0)}
-                                className={
-                                    activeTypePayment === 0
-                                        ? "box-type-payment active"
-                                        : "box-type-payment"
-                                }
+                            <span id="payment-method-title">Phương thức thanh toán</span>
+                            <button type="button" aria-pressed={paymentMethod === "cod"}
+                                onClick={() => setPaymentMethod("cod")}
+                                className={`box-type-payment${paymentMethod === "cod" ? " active" : ""}`}
+                                disabled={submitting}
                             >
                                 Thanh toán khi nhận hàng
                             </button>
+                            {Object.entries(paymentProviderLabels).map(([method, label]) => {
+                                const available = paymentMethods.data[method] === true;
+                                return <button key={method} type="button" aria-pressed={paymentMethod === method}
+                                    onClick={() => setPaymentMethod(method)}
+                                    className={`box-type-payment${paymentMethod === method ? " active" : ""}`}
+                                    disabled={submitting || !available}
+                                >
+                                    {label}
+                                    {!available && !paymentMethods.loading && <small>Chưa khả dụng</small>}
+                                </button>;
+                            })}
                         </div>
-                        {activeTypePayment !== 0 && (
-                            <div className="box-payment" role="group" aria-label="Cổng thanh toán">
-                                <button type="button" aria-pressed={activeTypeOnlPayment === 1}
-                                    onClick={() => setactiveTypeOnlPayment(1)}
-                                    className={
-                                        activeTypeOnlPayment === 1
-                                            ? "box-type-payment activeOnl"
-                                            : "box-type-payment"
-                                    }
-                                >
-                                    Thanh toán PAYPAL
-                                </button>
-                                <button type="button" aria-pressed={activeTypeOnlPayment === 2}
-                                    onClick={() => setactiveTypeOnlPayment(2)}
-                                    className={
-                                        activeTypeOnlPayment === 2
-                                            ? "box-type-payment activeOnl"
-                                            : "box-type-payment"
-                                    }
-                                >
-                                    Thanh toán VNPAY
-                                </button>
-                            </div>
-                        )}
+                        {paymentMethods.loading && <p className="payment-method-status" role="status">Đang kiểm tra phương thức thanh toán trực tuyến…</p>}
+                        {paymentMethods.error && <p className="payment-method-status" role="alert">
+                            Chưa thể kiểm tra thanh toán trực tuyến. <button type="button" className="btn btn-link p-0" disabled={submitting}
+                                onClick={() => setPaymentMethodsRetry(retry => retry + 1)}>Thử lại</button>
+                        </p>}
                     </div>
 
                     <div className="content-bottom">
@@ -572,11 +593,11 @@ function OrderHomePage(props) {
                                 </div>
                             </div>
                             <div className="box-flex">
-                                <button type="button" disabled={submitting || !dataCart?.length || !addressUserId}
-                                    onClick={() => handleSaveOrder()}
+                                <button type="button" disabled={submitting || !dataCart?.length || !addressUserId || !paymentReady}
+                                    onClick={handleSaveOrder}
                                     className="main_btn"
                                 >
-                                    {submitting ? "Đang xử lý…" : "Đặt hàng"}
+                                    {submitting ? "Đang xử lý…" : paymentMethod === "cod" ? "Đặt hàng" : `Tiếp tục với ${paymentProviderLabels[paymentMethod]}`}
                                 </button>
                             </div>
                         </div>

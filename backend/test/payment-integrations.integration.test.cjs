@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const http = require('node:http');
 
 if (process.env.RUN_DB_TESTS !== 'true') {
     test('payment MySQL integration (opt in with RUN_DB_TESTS=true and isolated TEST_DB_*)', { skip: true }, () => {});
@@ -14,6 +15,10 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     process.env.CORS_ORIGINS = 'http://localhost:3000';
     process.env.VNP_TMNCODE = 'TESTCODE';
     process.env.VNP_HASHSECRET = 'payment-integration-only-signing-secret';
+    process.env.ZALOPAY_MODE = 'sandbox';
+    process.env.ZALOPAY_APP_ID = '12345';
+    process.env.ZALOPAY_KEY1 = 'payment-fixture-zalopay-key1';
+    process.env.ZALOPAY_KEY2 = 'payment-fixture-zalopay-key2';
     for (const name of ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'EMAIL_APP', 'EMAIL_APP_PASSWORD']) process.env[name] = '';
     require('@babel/register')({ cache: false });
     const db = require('../src/models');
@@ -23,18 +28,52 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     const { createPaymentGatewayService } = require('../src/services/paymentGatewayService');
     const { signVnpay } = require('../src/utils/commerce');
     const commerce = createCommerceService(db);
-    let server, base;
+    const originalFetch = global.fetch;
+    const providerCalls = [];
+    const providerQueries = new Map();
+    const providerRefunds = new Map();
+    let server, base, providerServer;
     before(async () => {
         await db.sequelize.authenticate();
         for (const [code, value, type] of [
             ['S1', 'Hoạt động', 'STATUS'], ['S3', 'Chờ xác nhận', 'STATUSORDER'], ['S6', 'Đã giao', 'STATUSORDER'],
             ['PAY_TEST_SIZE', 'M', 'SIZE'], ['PAY_TEST_CATEGORY', 'Áo', 'CATEGORY'], ['PAY_TEST_BRAND', 'Kiểm thử', 'BRAND']
         ]) await db.Allcode.findOrCreate({ where: { code }, defaults: { value, type } });
+        providerServer = http.createServer(async (request, response) => {
+            let text = '';
+            for await (const chunk of request) text += chunk;
+            const data = JSON.parse(text);
+            providerCalls.push({ path: request.url, data });
+            const replies = {
+                '/v2/create': () => ({ return_code: 1, order_url: 'https://sb-zp-checkout.zalopay.vn/test-order' }),
+                '/v2/query': () => providerQueries.get(data.app_trans_id) || { return_code: 3, is_processing: true },
+                '/v2/refund': () => ({ return_code: 1, refund_id: '123456789' }),
+                '/v2/query_refund': () => providerRefunds.get(data.m_refund_id) || { return_code: 3 }
+            };
+            const reply = replies[request.url];
+            response.writeHead(reply ? 200 : 501, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify(reply ? reply() : { return_code: 2 }));
+        }).listen(0, '127.0.0.1');
+        await new Promise(resolve => providerServer.once('listening', resolve));
+        global.fetch = (input, init) => {
+            const url = new URL(input);
+            if (url.hostname === 'sb-openapi.zalopay.vn') {
+                return originalFetch(`http://127.0.0.1:${providerServer.address().port}${url.pathname}`, init);
+            }
+            assert.equal(url.hostname, '127.0.0.1', 'Payment HTTP integration cannot call external hosts');
+            return originalFetch(input, init);
+        };
         server = createApp().listen(0, '127.0.0.1');
         await new Promise(resolve => server.once('listening', resolve));
         base = `http://127.0.0.1:${server.address().port}`;
     });
-    after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await db.sequelize.close(); });
+    after(async () => {
+        global.fetch = originalFetch;
+        for (const listener of [server, providerServer]) {
+            if (listener) await new Promise(resolve => listener.close(resolve));
+        }
+        await db.sequelize.close();
+    });
     async function call(path, actor, body) {
         const response = await fetch(base + path, { method: body ? 'POST' : 'GET', headers: {
             ...(actor ? { Authorization: `Bearer ${actor.token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {})
@@ -73,6 +112,8 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         await db.ReceiptDetail.create({ receiptId: receipt.id, productDetailSizeId: variant.id, quantity: 10, price: 60000 });
         await db.ShopCart.create({ userId: buyer.id, productdetailsizeId: variant.id, quantity: 2, statusId: 0 });
         const checkout = await commerce.transaction(tx => commerce.quote({ userId: buyer.id, addressUserId: address.id, typeShipId: shipping.id, arrDataShopCart: [{ productId: variant.id, quantity: 2 }] }, tx));
+        const input = { addressUserId: address.id, typeShipId: shipping.id, arrDataShopCart: [{ productId: variant.id, quantity: 2 }] };
+        if (!provider) return { admin, buyer, address, shipping, variant, input };
         const providerPaymentId = provider === 'paypal' ? `ORDER-${crypto.randomBytes(12).toString('hex')}` : null;
         const session = await db.PaymentSession.create({ id: crypto.randomUUID(), userId: buyer.id, provider, status, totalPrice: 220000,
             currency: provider === 'paypal' ? 'USD' : 'VND', providerAmount: provider === 'paypal' ? '8.80' : '22000000',
@@ -98,6 +139,67 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         return { ...f, gateway, captureId, request, orderId: completed.orderId };
     }
     const refundPayload = (f, id, status) => ({ id, status, amount: { currency_code: 'USD', value: '8.80' }, links: [{ rel: 'up', href: `https://api.sandbox.paypal.com/v2/payments/captures/${f.captureId}` }] });
+    test('ZaloPay checkout sends the server total and only finalizes one order through signed callback or verified query', async () => {
+        const f = await fixture(null);
+        const methods = await call('/api/payment-methods');
+        assert.deepEqual(methods.data, { vnpay: true, paypal: false, zalopay: true });
+        assert.equal((await call('/api/payment-order-zalopay', null, f.input)).httpStatus, 401);
+        const created = await call('/api/payment-order-zalopay', f.buyer, { ...f.input, userId: f.admin.id, amount: 1 });
+        assert.equal(created.errCode, 0, created.errMessage);
+        const sent = providerCalls.at(-1);
+        assert.equal(sent.path, '/v2/create');
+        assert.equal(sent.data.amount, 220000);
+        assert.equal(sent.data.app_trans_id, created.appTransId);
+        assert.equal(new URL(JSON.parse(sent.data.embed_data).redirecturl).searchParams.get('checkoutToken'), created.checkoutToken);
+        assert.equal(await commerce.availableStock(f.variant.id), 8);
+        const params = { checkoutToken: created.checkoutToken, apptransid: created.appTransId };
+        assert.equal((await call('/api/payment-success-zalopay', f.admin, params)).httpStatus, 403);
+        assert.equal((await call('/api/payment-success-zalopay', f.buyer, params)).status, 'PENDING');
+        const notice = amount => {
+            const data = JSON.stringify({ app_id: 12345, app_trans_id: created.appTransId, amount, zp_trans_id: '918273645546372819' });
+            return { data, type: 1, mac: crypto.createHmac('sha256', process.env.ZALOPAY_KEY2).update(data).digest('hex') };
+        };
+        assert.equal((await call('/api/payments/zalopay/callback', null, notice(1))).return_code, 2);
+        assert.equal((await call('/api/payments/zalopay/callback', null, { ...notice(220000), mac: '0'.repeat(64) })).return_code, 2);
+        assert.equal(await db.OrderProduct.count({ where: { addressUserId: f.address.id } }), 0);
+        providerQueries.set(created.appTransId, { return_code: 1, amount: 220000, zp_trans_id: '918273645546372819' });
+        const [paid, callback] = await Promise.all([
+            call('/api/payment-success-zalopay', f.buyer, params),
+            call('/api/payments/zalopay/callback', null, notice(220000))
+        ]);
+        assert.equal(paid.status, 'COMPLETED', paid.errMessage);
+        assert.equal(callback.return_code, 1);
+        assert.equal((await call('/api/payments/zalopay/callback', null, notice(220000))).return_code, 1);
+        assert.equal(await db.OrderProduct.count({ where: { addressUserId: f.address.id } }), 1);
+        assert.equal(await db.ShopCart.count({ where: { userId: f.buyer.id } }), 0);
+        assert.equal((await db.PaymentSession.findByPk(created.checkoutToken)).gatewaySaleId, '918273645546372819');
+    });
+    test('ZaloPay refunds a late payment once and waits for provider reconciliation before marking it refunded', async () => {
+        const f = await fixture(null);
+        const created = await call('/api/payment-order-zalopay', f.buyer, f.input);
+        assert.equal(created.errCode, 0, created.errMessage);
+        await db.PaymentSession.update({ expiresAt: new Date(Date.now() - 1000) }, { where: { id: created.checkoutToken } });
+        providerQueries.set(created.appTransId, { return_code: 1, amount: 220000, zp_trans_id: '987654321' });
+        const paid = await call('/api/payment-success-zalopay', f.buyer, { checkoutToken: created.checkoutToken, apptransid: created.appTransId });
+        assert.equal(paid.status, 'REVIEW_REQUIRED');
+        assert.equal(await db.OrderProduct.count({ where: { addressUserId: f.address.id } }), 0);
+
+        const pending = await call('/api/payments/refund-session', f.admin, { sessionId: created.checkoutToken, reason: 'Đã nhận tiền khi phiên hết hạn' });
+        assert.equal(pending.status, 'PENDING', pending.errMessage);
+        const sent = providerCalls.at(-1);
+        assert.equal(sent.path, '/v2/refund');
+        assert.equal(sent.data.amount, 220000);
+        assert.equal(sent.data.zp_trans_id, '987654321');
+        const retries = await call(`/api/payments/refunds/${pending.refundId}/retry`, f.admin, {});
+        assert.equal(retries.status, 'PENDING');
+        assert.equal(providerCalls.at(-1).path, '/v2/query_refund');
+        assert.equal(providerCalls.at(-1).data.m_refund_id, sent.data.m_refund_id);
+        providerRefunds.set(sent.data.m_refund_id, { return_code: 1 });
+        const completed = await call(`/api/payments/refunds/${pending.refundId}/retry`, f.admin, {});
+        assert.equal(completed.status, 'COMPLETED');
+        assert.equal(completed.providerRefundId, '123456789');
+        assert.equal((await db.PaymentSession.findByPk(created.checkoutToken)).status, 'REFUNDED');
+    });
     test('public signed VNPay IPN persists one paid order across concurrent retries without a buyer browser', async () => {
         const f = await fixture(); const payload = notice(f);
         const replies = await Promise.all(Array.from({ length: 6 }, () => call(`/api/payments/vnpay/ipn?${new URLSearchParams(payload)}`)));
