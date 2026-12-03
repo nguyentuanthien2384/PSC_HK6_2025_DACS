@@ -2,13 +2,9 @@ require('./config/env');
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
+const { allowedOrigins } = require('./utils/paymentConfig');
 const initWebRoutes = require('./route/web');
 const db = require('./models');
-
-function allowedOrigins() {
-  return (process.env.CORS_ORIGINS || process.env.URL_REACT || 'http://localhost:3000,http://127.0.0.1:3000')
-    .split(',').map(value => value.trim().replace(/\/$/, '')).filter(Boolean);
-}
 
 function createApp() {
   const app = express();

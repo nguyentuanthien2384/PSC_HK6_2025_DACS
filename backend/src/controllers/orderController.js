@@ -29,7 +29,7 @@ module.exports = {
     paymentOrderSuccess: handle(req => orderService.paymentOrderSuccess(checkout(req))),
     paymentOrderVnpay: handle(req => orderService.paymentOrderVnpay({ body: checkout(req), ip: req.ip, socket: req.socket, origin: req.get('Origin') })),
     paymentOrderVnpaySuccess: handle(req => orderService.paymentOrderVnpaySuccess(checkout(req))),
-    paymentOrderZalopay: handle(req => orderService.paymentOrderZalopay(checkout(req))),
+    paymentOrderZalopay: handle(req => orderService.paymentOrderZalopay(checkout(req), req.get('Origin'))),
     paymentOrderZalopaySuccess: handle(req => orderService.paymentOrderZalopaySuccess(checkout(req))),
     confirmOrderVnpay: handle(req => orderService.confirmOrderVnpay(req.body))
 };

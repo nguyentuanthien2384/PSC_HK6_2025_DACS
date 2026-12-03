@@ -14,7 +14,7 @@ Chạy tại thư mục dự án:
 
 ```powershell
 npm --prefix backend ci
-npm --prefix frontend ci
+npm --prefix frontend ci --legacy-peer-deps
 ```
 
 Tạo hoặc cập nhật `backend/.env` theo `backend/.env.example`. Không chép đè cấu hình đang dùng nếu database đã có dữ liệu. Điền đúng `DB_HOST`, `DB_PORT`, `DB_DATABASE_NAME`, `DB_USERNAME`, `DB_PASSWORD`. Database phải tồn tại trước khi migration.
@@ -29,9 +29,10 @@ Trong `frontend/.env`, đặt:
 
 ```dotenv
 REACT_APP_BACKEND_URL=http://localhost:6969
+PORT=3001
 ```
 
-Backend mặc định chạy cổng 6969, frontend cổng 3000. `URL_REACT` và `CORS_ORIGINS` phải khớp địa chỉ frontend. Sau khi đổi biến môi trường, khởi động lại tiến trình đang chạy.
+Backend mặc định chạy cổng 6969, frontend dùng cổng 3001 theo cấu hình mẫu. `URL_REACT` và `CORS_ORIGINS` phải khớp địa chỉ frontend. Sau khi đổi biến môi trường, khởi động lại tiến trình đang chạy.
 
 ## Cập nhật database và tạo tài khoản quản trị
 
@@ -144,11 +145,11 @@ Nếu database hoặc JWT chưa được cấu hình đúng, backend báo lỗi 
 
 Điền SMTP bằng `EMAIL_APP`/`EMAIL_APP_PASSWORD` hoặc `SMTP_USER`/`SMTP_PASSWORD`; có thể cấu hình host, port, secure và sender. Gmail dùng mật khẩu ứng dụng. Link email dùng `URL_REACT`; token có mục đích, thời hạn và dùng một lần.
 
-Điền thông tin merchant vào `backend/.env.local` theo `backend/.env.example` rồi khởi động lại backend. Git bỏ qua `.env.local` và backend ưu tiên file này trước `.env`. Đặt `URL_REACT` và `CORS_ORIGINS` đúng với URL khách mở để đăng nhập. Chẳng hạn khi chạy frontend ở `http://127.0.0.1:3001`, dùng chính origin đó cho URL trả về. Trang thanh toán hiển thị cổng nào đang khả dụng và luôn cho phép chọn COD.
+Điền thông tin merchant vào `backend/.env.local` theo `backend/.env.example` rồi khởi động lại backend. Git bỏ qua `.env.local` và backend ưu tiên file này trước `.env`. Đặt `URL_REACT` và `CORS_ORIGINS` đúng với URL khách mở để đăng nhập. Chẳng hạn khi chạy frontend ở `http://127.0.0.1:3001`, dùng chính origin đó cho URL trả về. Trang thanh toán hiển thị cổng nào đang khả dụng và luôn cho phép chọn COD. Xem thêm [hướng dẫn cấu hình và thử thanh toán VNPay, ZaloPay](PAYMENT_SETUP.md).
 
 - **PayPal Sandbox** dùng `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` và `USD_EXCHANGE_RATE` để quy đổi từ VND sang USD theo tỷ giá cửa hàng. Dùng tài khoản người mua sandbox để phê duyệt. Để nhận thông báo máy chủ, đăng ký URL HTTPS `/api/payments/paypal/webhook` cho ứng dụng sandbox và điền `PAYPAL_WEBHOOK_ID` của webhook đó. [Tài liệu PayPal Orders v2](https://developer.paypal.com/api/orders/v2/)
-- **VNPay Sandbox** dùng `VNP_TMNCODE`, `VNP_HASHSECRET` và `VNP_URL`. Trong mã tham khảo, hai khóa đầu lần lượt có tên `VNP_TMN_CODE` và `VNP_HASH_SECRET`. Có thể để `VNP_RETURNURL` trống để tự lấy từ `URL_REACT`. Khi đăng ký IPN với VNPay, dùng URL HTTPS `/api/payments/vnpay/ipn` và ghi địa chỉ đó vào `VNP_IPN_URL`. [Tài liệu VNPay và dữ liệu thẻ thử](https://sandbox.vnpayment.vn/apis/vnpay-demo/)
-- **ZaloPay Sandbox** dùng `ZALOPAY_MODE=sandbox`, `ZALOPAY_APP_ID`, `ZALOPAY_KEY1` để ký yêu cầu và `ZALOPAY_KEY2` để xác thực callback. Đăng ký URL HTTPS `/api/payments/zalopay/callback` trên cổng merchant hoặc điền URL đầy đủ vào `ZALOPAY_CALLBACK_URL`. Trang trả về dùng `URL_REACT` và backend truy vấn nhà cung cấp để xác nhận kết quả. [Tài liệu ZaloPay](https://docs.zalopay.vn/docs/developer-tools/integration-guide/)
+- **VNPay Sandbox** dùng `VNP_TMNCODE`, `VNP_HASHSECRET` và `VNP_URL`. Có thể dùng cặp alias `VNPAY_TMN_CODE` và `VNPAY_SECRET_KEY`. Để `VNP_RETURNURL` trống nếu muốn dùng origin hợp lệ của checkout hoặc `URL_REACT`. Backend xác nhận kết quả qua IPN hoặc truy vấn `querydr`. Khi đăng ký IPN với VNPay, dùng URL HTTPS `/api/payments/vnpay/ipn` và ghi lại địa chỉ đã đăng ký vào `VNP_IPN_URL`. [Tài liệu VNPay và dữ liệu thẻ thử](https://sandbox.vnpayment.vn/apis/vnpay-demo/)
+- **ZaloPay Sandbox** dùng `ZALOPAY_MODE=sandbox`, `ZALOPAY_APP_ID` (hoặc `ZALOPAY_APPID`), `ZALOPAY_KEY1` để ký yêu cầu và `ZALOPAY_KEY2` để xác thực callback. Đăng ký URL HTTPS `/api/payments/zalopay/callback` trên cổng merchant hoặc điền URL đầy đủ vào `ZALOPAY_CALLBACK_URL`. Backend có thể truy vấn trạng thái khi chưa nhận được callback. [Tài liệu ZaloPay](https://docs.zalopay.vn/docs/developer-tools/integration-guide/)
 
 Phiên thanh toán giữ tồn kho trong lúc chờ. Đơn được tạo khi backend xác nhận mã giao dịch, số tiền và tiền tệ. Các phiên nhận tiền sau khi hết hạn được giữ trong trang **Đối soát thanh toán / hoàn tiền** để xử lý. Dữ liệu đơn mô phỏng đánh dấu `DEMO-` chỉ dùng để trình diễn.
 

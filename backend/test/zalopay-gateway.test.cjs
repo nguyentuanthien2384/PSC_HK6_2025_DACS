@@ -16,7 +16,7 @@ function fixture(replies = [], settings = env) {
     const calls = [];
     const gateway = createZalopayGateway({ env: settings, now: () => now, fetch: async (url, options) => {
         const result = replies[calls.length];
-        calls.push({ url, options, payload: JSON.parse(options.body) });
+        calls.push({ url, options, payload: options.headers['Content-Type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(options.body)) : JSON.parse(options.body) });
         if (result instanceof Error) throw result;
         return new Response(typeof result === 'string' ? result : JSON.stringify(result));
     } });
@@ -33,8 +33,9 @@ test('creates signed sandbox order with integer VND, Vietnam-date reference, and
     const [{ url, options, payload }] = calls;
     assert.equal(url, 'https://sb-openapi.zalopay.vn/v2/create');
     assert.equal(options.redirect, 'error');
-    assert.equal(payload.amount, 138000);
-    assert.equal(payload.expire_duration_seconds, 1800);
+    assert.equal(payload.amount, '138000');
+    assert.equal(options.headers['Content-Type'], 'application/x-www-form-urlencoded');
+    assert.equal(payload.expire_duration_seconds, '1800');
     assert.equal(payload.callback_url, callback);
     assert.deepEqual(JSON.parse(payload.embed_data), { redirecturl: returnUrl, preferred_payment_method: [] });
     assert.equal(payload.mac, sign(`123456|${appTransId}|dacs_19|138000|${now.getTime()}|${payload.embed_data}|[]`));

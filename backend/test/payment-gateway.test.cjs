@@ -495,3 +495,56 @@ test('cron and refund retries keep mutated demo sessions and historical demo led
     await f.service.runReconciliationBatch();
     assert.equal(f.calls.length, 0); assert.deepEqual(f.sessions[0], beforeSession); assert.deepEqual(f.refunds, beforeRefunds);
 });
+
+test('compact VNPay reference works in authenticated return and IPN, with no duplicate order', async () => {
+    const f = fixture({ gatewayApiVersion: 'v2' });
+    const reference = ID.replaceAll('-', '');
+    const signed = notice({ vnp_TxnRef: reference });
+    assert.equal((await f.service.completeVnpay({ ...signed, checkoutToken: reference, userId: 99 })).errCode, 403);
+    assert.equal(f.calls.length, 0);
+    f.queue.push(apiResponse('querydr', { vnp_TxnRef: reference, vnp_TransactionNo: signed.vnp_TransactionNo }));
+    const paid = await f.service.completeVnpay({ ...signed, userId: 2 });
+    assert.equal(paid.status, 'COMPLETED');
+    assert.equal(JSON.parse(f.sessions[0].gatewayOutcome).source, 'querydr');
+    assert.equal((await f.service.vnpayIpn(signed)).RspCode, '02');
+    assert.equal(f.orders.length, 1);
+});
+
+test('VNPay browser return stays pending when querydr is unavailable or cannot be verified', async () => {
+    const f = fixture();
+    f.queue.push(new Error('network timeout'), { ...apiResponse('querydr'), vnp_Amount: '1' }, apiResponse('querydr', { vnp_ResponseCode: '91' }));
+    for (const _ of f.queue.slice()) {
+        const result = await f.service.completeVnpay({ ...notice(), userId: 2 });
+        assert.equal(result.status, 'PENDING');
+        assert.equal(f.sessions[0].status, 'PENDING');
+        assert.equal(f.orders.length, 0);
+    }
+    const cancelled = await f.service.completeVnpay({ ...notice({ vnp_ResponseCode: '24', vnp_TransactionStatus: '02', vnp_TransactionNo: '0' }), userId: 2 });
+    assert.equal(cancelled.status, 'FAILED');
+    assert.equal(f.sessions[0].status, 'PENDING');
+    assert.equal(f.calls.length, 3);
+});
+
+test('compact VNPay references are reused when querying an existing session', async () => {
+    const f = fixture({ gatewayApiVersion: 'v2' });
+    f.queue.push(apiResponse('querydr', { vnp_TxnRef: ID.replaceAll('-', '') }));
+    const result = await f.service.reconcileSession(ID, staff);
+    assert.equal(result.status, 'COMPLETED');
+    assert.equal(JSON.parse(f.calls[0].request.body).vnp_TxnRef, ID.replaceAll('-', ''));
+});
+
+test('ZaloPay can recover a session by returned reference without browser storage and checks owner', async () => {
+    const appTransId = '261012_' + ID.replaceAll('-', '');
+    const f = fixture({ provider: 'zalopay', gatewayApiVersion: 'v2', providerPaymentId: appTransId, providerAmount: '220000' });
+    const gateway = createPaymentGatewayService(f.db, {
+        env: { ZALOPAY_APPID: '12345', ZALOPAY_KEY1: 'fixture-key1', ZALOPAY_KEY2: 'fixture-key2' },
+        now: () => clock,
+        fetch: async () => { throw new Error('must not contact provider for unrelated users'); }
+    });
+    assert.equal((await gateway.completeZalopay({ apptransid: appTransId, userId: 99 })).errCode, 403);
+    // The fixture is already confirmed by callback: recovery does not query or recreate it.
+    Object.assign(f.sessions[0], { status: 'COMPLETED', orderId: 123 });
+    const result = await gateway.completeZalopay({ apptransid: appTransId, userId: 2 });
+    assert.equal(result.orderId, 123);
+    assert.equal(result.status, 'COMPLETED');
+});

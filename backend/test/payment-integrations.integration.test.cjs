@@ -15,6 +15,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     process.env.CORS_ORIGINS = 'http://localhost:3000';
     process.env.VNP_TMNCODE = 'TESTCODE';
     process.env.VNP_HASHSECRET = 'payment-integration-only-signing-secret';
+    process.env.VNP_API_URL = 'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction';
     process.env.ZALOPAY_MODE = 'sandbox';
     process.env.ZALOPAY_APP_ID = '12345';
     process.env.ZALOPAY_KEY1 = 'payment-fixture-zalopay-key1';
@@ -25,11 +26,12 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     const { createApp } = require('../src/app');
     const CommonUtils = require('../src/utils/CommonUtils');
     const { createCommerceService } = require('../src/services/commerceService');
-    const { createPaymentGatewayService } = require('../src/services/paymentGatewayService');
+    const { createPaymentGatewayService, signVnpayApi, VNP_RESPONSE, VNP_QUERY_REQUEST } = require('../src/services/paymentGatewayService');
     const { signVnpay } = require('../src/utils/commerce');
     const commerce = createCommerceService(db);
     const originalFetch = global.fetch;
     const providerCalls = [];
+    const vnpayQueries = new Map();
     const providerQueries = new Map();
     const providerRefunds = new Map();
     let server, base, providerServer;
@@ -42,9 +44,17 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         providerServer = http.createServer(async (request, response) => {
             let text = '';
             for await (const chunk of request) text += chunk;
-            const data = JSON.parse(text);
+            const data = request.headers['content-type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text);
             providerCalls.push({ path: request.url, data });
             const replies = {
+                '/merchant_webapi/api/transaction': () => {
+                    const signature = signVnpayApi(data, VNP_QUERY_REQUEST, process.env.VNP_HASHSECRET);
+                    const reported = vnpayQueries.get(data.vnp_TxnRef);
+                    const result = { vnp_Command: 'querydr', vnp_TmnCode: 'TESTCODE', vnp_TxnRef: data.vnp_TxnRef,
+                        vnp_ResponseCode: data.vnp_SecureHash !== signature ? '97' : reported ? '00' : '91', ...reported };
+                    const fields = [...VNP_RESPONSE, 'vnp_PromotionCode', 'vnp_PromotionAmount'];
+                    return { ...result, vnp_SecureHash: signVnpayApi(result, fields, process.env.VNP_HASHSECRET) };
+                },
                 '/v2/create': () => ({ return_code: 1, order_url: 'https://sb-zp-checkout.zalopay.vn/test-order' }),
                 '/v2/query': () => providerQueries.get(data.app_trans_id) || { return_code: 3, is_processing: true },
                 '/v2/refund': () => ({ return_code: 1, refund_id: '123456789' }),
@@ -57,7 +67,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         await new Promise(resolve => providerServer.once('listening', resolve));
         global.fetch = (input, init) => {
             const url = new URL(input);
-            if (url.hostname === 'sb-openapi.zalopay.vn') {
+            if (['sb-openapi.zalopay.vn', 'sandbox.vnpayment.vn'].includes(url.hostname)) {
                 return originalFetch(`http://127.0.0.1:${providerServer.address().port}${url.pathname}`, init);
             }
             assert.equal(url.hostname, '127.0.0.1', 'Payment HTTP integration cannot call external hosts');
@@ -139,6 +149,29 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         return { ...f, gateway, captureId, request, orderId: completed.orderId };
     }
     const refundPayload = (f, id, status) => ({ id, status, amount: { currency_code: 'USD', value: '8.80' }, links: [{ rel: 'up', href: `https://api.sandbox.paypal.com/v2/payments/captures/${f.captureId}` }] });
+    test('VNPay checkout uses signed QueryDR to finish a browser return when IPN is unavailable', async () => {
+        const f = await fixture(null);
+        const created = await call('/api/payment-order-vnpay', f.buyer, f.input);
+        assert.equal(created.errCode, 0, created.errMessage);
+        const gateway = new URL(created.link);
+        const reference = gateway.searchParams.get('vnp_TxnRef');
+        const params = notice({ session: { id: reference } });
+        const pending = await call('/api/payment-order-vnpay-success', f.buyer, params);
+        assert.equal(pending.status, 'PENDING');
+        assert.equal(await db.OrderProduct.count({ where: { addressUserId: f.address.id } }), 0);
+        const sent = providerCalls.at(-1).data;
+        assert.equal(sent.vnp_TxnRef, reference);
+        assert.equal(sent.vnp_TransactionDate, gateway.searchParams.get('vnp_CreateDate'));
+        vnpayQueries.set(reference, { vnp_Amount: params.vnp_Amount, vnp_TransactionNo: params.vnp_TransactionNo,
+            vnp_TransactionType: '01', vnp_TransactionStatus: '00' });
+        const paid = await call('/api/payment-order-vnpay-success', f.buyer, params);
+        assert.equal(paid.status, 'COMPLETED', paid.errMessage);
+        const replay = await call(`/api/payments/vnpay/ipn?${new URLSearchParams(params)}`);
+        assert.equal(replay.RspCode, '02');
+        assert.equal(await db.OrderProduct.count({ where: { addressUserId: f.address.id } }), 1);
+        const session = await db.PaymentSession.findByPk(created.checkoutToken);
+        assert.equal(JSON.parse(session.gatewayOutcome).source, 'querydr');
+    });
     test('ZaloPay checkout sends the server total and only finalizes one order through signed callback or verified query', async () => {
         const f = await fixture(null);
         const methods = await call('/api/payment-methods');
@@ -148,7 +181,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         assert.equal(created.errCode, 0, created.errMessage);
         const sent = providerCalls.at(-1);
         assert.equal(sent.path, '/v2/create');
-        assert.equal(sent.data.amount, 220000);
+        assert.equal(Number(sent.data.amount), 220000);
         assert.equal(sent.data.app_trans_id, created.appTransId);
         assert.equal(new URL(JSON.parse(sent.data.embed_data).redirecturl).searchParams.get('checkoutToken'), created.checkoutToken);
         assert.equal(await commerce.availableStock(f.variant.id), 8);
@@ -188,7 +221,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         assert.equal(pending.status, 'PENDING', pending.errMessage);
         const sent = providerCalls.at(-1);
         assert.equal(sent.path, '/v2/refund');
-        assert.equal(sent.data.amount, 220000);
+        assert.equal(Number(sent.data.amount), 220000);
         assert.equal(sent.data.zp_trans_id, '987654321');
         const retries = await call(`/api/payments/refunds/${pending.refundId}/retry`, f.admin, {});
         assert.equal(retries.status, 'PENDING');

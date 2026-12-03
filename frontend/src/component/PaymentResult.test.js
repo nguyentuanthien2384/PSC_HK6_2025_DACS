@@ -114,3 +114,16 @@ test('a payment response from an old return URL cannot replace a newer return re
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(localStorage.getItem('orderData')).toBe('pending checkout');
 });
+
+test.each(['apptransid', 'app_trans_id'])('ZaloPay recovers a session by %s after returning in another tab', async referenceParam => {
+    const reference = '261203_0123456789ab4defa1239876543210ff';
+    const unrelatedCheckout = JSON.stringify({ appTransId: '261127_other', checkoutToken: 'other-checkout' });
+    sessionStorage.setItem('zalopay-checkout:7', unrelatedCheckout);
+    mockSearch = `?${referenceParam}=${reference}&status=1`;
+
+    render(<PaymentResult provider="zalopay" />);
+
+    await screen.findByRole('heading', { name: 'Thanh toán thành công' });
+    expect(paymentOrderZaloPaySuccessService).toHaveBeenCalledWith({ checkoutToken: undefined, apptransid: reference });
+    expect(sessionStorage.getItem('zalopay-checkout:7')).toBe(unrelatedCheckout);
+});

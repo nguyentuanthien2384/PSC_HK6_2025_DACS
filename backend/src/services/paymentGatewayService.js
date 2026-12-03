@@ -3,6 +3,7 @@ const moment = require('moment');
 const { Op } = require('sequelize');
 const { createCommerceService } = require('./commerceService');
 const { createZalopayGateway } = require('./zalopayGateway');
+const { vnpayConfig, vnpayReference, sessionIdFromVnpayReference } = require('../utils/paymentConfig');
 const { CommerceError, fail, positiveInteger, resultOf, verifyVnpay } = require('../utils/commerce');
 
 // VNPay 2.1.0 querydr/refund signs a pipe-delimited payload, unlike payment/IPN.
@@ -37,7 +38,8 @@ function createPaymentGatewayService(db, dependencies = {}) {
     const zalopay = createZalopayGateway({ env, fetch: fetcher, now });
     const lock = tx => commerce.lockOptions(tx);
     const options = tx => tx ? { transaction: tx } : {};
-    const vnpConfigured = () => !!env.VNP_TMNCODE && !!env.VNP_HASHSECRET && env.VNP_HASHSECRET !== 'SECRETKEY';
+    const vnp = vnpayConfig(env);
+    const vnpConfigured = () => vnp.configured;
     const paypalConfigured = () => !!env.PAYPAL_CLIENT_ID && !!env.PAYPAL_CLIENT_SECRET;
     const paymentMethods = () => ({
         paypal: paypalConfigured(),
@@ -74,19 +76,19 @@ function createPaymentGatewayService(db, dependencies = {}) {
     }
     async function vnpRequest(data, command) {
         if (!vnpConfigured()) fail('VNPay chưa được cấu hình tài khoản sandbox.', 3);
-        data.vnp_SecureHash = signVnpayApi(data, command === 'refund' ? VNP_REFUND_REQUEST : VNP_QUERY_REQUEST, env.VNP_HASHSECRET);
-        const response = await jsonRequest(env.VNP_API_URL || 'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction', {
+        data.vnp_SecureHash = signVnpayApi(data, command === 'refund' ? VNP_REFUND_REQUEST : VNP_QUERY_REQUEST, vnp.secret);
+        const response = await jsonRequest(vnp.apiUrl, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
         });
         if (!response || Object.entries(response).some(([name, value]) => name.startsWith('vnp_') && value != null && !['string', 'number'].includes(typeof value)) ||
-            !verifyVnpayApi(response, command, env.VNP_HASHSECRET) || response.vnp_TmnCode !== env.VNP_TMNCODE || response.vnp_TxnRef !== data.vnp_TxnRef || (response.vnp_Command && response.vnp_Command !== command)) {
+            !verifyVnpayApi(response, command, vnp.secret) || response.vnp_TmnCode !== vnp.merchant || response.vnp_TxnRef !== data.vnp_TxnRef || (response.vnp_Command && response.vnp_Command !== command)) {
             fail('Phản hồi đối soát VNPay có chữ ký hoặc mã giao dịch không hợp lệ.', 3);
         }
         return response;
     }
     function queryData(session) {
-        return { vnp_RequestId: crypto.randomUUID().replace(/-/g, ''), vnp_Version: '2.1.0', vnp_Command: 'querydr', vnp_TmnCode: env.VNP_TMNCODE,
-            vnp_TxnRef: session.id, vnp_TransactionDate: session.gatewayTransactionDate || dateFormat(session.createdAt),
+        return { vnp_RequestId: crypto.randomUUID().replace(/-/g, ''), vnp_Version: '2.1.0', vnp_Command: 'querydr', vnp_TmnCode: vnp.merchant,
+            vnp_TxnRef: vnpayReference(session), vnp_TransactionDate: session.gatewayTransactionDate || dateFormat(session.createdAt),
             vnp_CreateDate: dateFormat(now()), vnp_IpAddr: env.PAYMENT_SERVER_IP || '127.0.0.1', vnp_OrderInfo: `Doi soat ${session.id}` };
     }
     function vnpEvidence(data, source) {
@@ -94,6 +96,12 @@ function createPaymentGatewayService(db, dependencies = {}) {
         return { paid: data.vnp_ResponseCode === '00' && data.vnp_TransactionStatus === '00', transactionId: `vnpay:${data.vnp_TransactionNo}`,
             amount: String(data.vnp_Amount), currency: 'VND', responseCode: data.vnp_ResponseCode,
             transactionStatus: data.vnp_TransactionStatus, payDate: data.vnp_PayDate, source, verifiedAt: now().toISOString() };
+    }
+    async function queryVnpay(session) {
+        const response = await vnpRequest(queryData(session), 'querydr');
+        if (response.vnp_ResponseCode !== '00') return { responseCode: response.vnp_ResponseCode };
+        if (response.vnp_TransactionType !== '01') fail('VNPay trả dữ liệu không phải giao dịch thanh toán, cần đối soát thủ công.', 3);
+        return { evidence: vnpEvidence(response, 'querydr') };
     }
     function paypalEvidence(payment, session, source, eventId) {
         if (session.gatewayApiVersion === 'v2') {
@@ -192,19 +200,52 @@ function createPaymentGatewayService(db, dependencies = {}) {
 
     function validateVnpayNotice(data) {
         if (!vnpConfigured()) fail('VNPay chưa được cấu hình.', 3);
-        if (Object.entries(data).some(([name, value]) => name.startsWith('vnp_') && typeof value !== 'string') || !verifyVnpay(data, env.VNP_HASHSECRET) || data.vnp_TmnCode !== env.VNP_TMNCODE) fail('Chữ ký giao dịch VNPay không hợp lệ.', 3);
+        if (Object.entries(data).some(([name, value]) => name.startsWith('vnp_') && typeof value !== 'string') || !verifyVnpay(data, vnp.secret) || data.vnp_TmnCode !== vnp.merchant) fail('Chữ ký giao dịch VNPay không hợp lệ.', 3);
         if (!/^[\w-]{1,100}$/.test(data.vnp_TxnRef || '') || !/^\d{1,12}$/.test(data.vnp_Amount || '') || !/^\d{2}$/.test(data.vnp_ResponseCode || '') || !/^\d{2}$/.test(data.vnp_TransactionStatus || '')) fail('Dữ liệu giao dịch VNPay không hợp lệ.', 3);
         if (data.vnp_ResponseCode === '00' && data.vnp_TransactionStatus === '00' && (!/^\d{1,15}$/.test(data.vnp_TransactionNo || '') || /^0+$/.test(data.vnp_TransactionNo))) fail('Mã giao dịch VNPay không hợp lệ.', 3);
     }
+    async function finalizedVnpayResult(session) {
+        if (session.status === 'REFUNDED') return { errCode: 0, status: session.status, duplicate: true, errMessage: 'Phiên thanh toán này đã được hoàn tiền.' };
+        if (session.orderId) {
+            const data = await db.OrderProduct.findOne({ where: { id: session.orderId }, raw: true });
+            return { errCode: 0, status: session.status, duplicate: true, orderId: session.orderId, data, errMessage: 'Đơn hàng đã được xác nhận.' };
+        }
+        if (session.status === 'REVIEW_REQUIRED') {
+            return { errCode: 2, status: session.status, checkoutToken: session.id, errMessage: 'Cửa hàng đang đối soát giao dịch VNPay.' };
+        }
+        return null;
+    }
     const completeVnpay = data => resultOf(async () => {
         validateVnpayNotice(data);
-        if (!positiveInteger(data.userId) || data.checkoutToken !== data.vnp_TxnRef) fail('Thiếu phiên thanh toán hợp lệ.', 403);
-        return finalizeVerified(data.vnp_TxnRef, 'vnpay', vnpEvidence(data, 'browser-return'), data.userId);
+        const id = sessionIdFromVnpayReference(data.vnp_TxnRef);
+        if (!positiveInteger(data.userId) || (data.checkoutToken !== undefined && data.checkoutToken !== id && data.checkoutToken !== data.vnp_TxnRef)) fail('Thiếu phiên thanh toán hợp lệ.', 403);
+        const where = { id, provider: 'vnpay', userId: data.userId };
+        const session = await db.PaymentSession.findOne({ where, raw: true });
+        if (!session || vnpayReference(session) !== data.vnp_TxnRef) fail('Không tìm thấy phiên thanh toán của bạn.', 403);
+        if (isDemoSession(session)) fail('Phiên dữ liệu mẫu không thể gửi đến cổng thanh toán.', 2);
+        if (!sameAmount(data.vnp_Amount, session.providerAmount, session.currency)) fail('Số tiền thanh toán không khớp đơn hàng.', 3, { gatewayError: 'AMOUNT' });
+        const existing = await finalizedVnpayResult(session);
+        if (existing) return existing;
+        if (data.vnp_ResponseCode !== '00' || !['00', '01'].includes(data.vnp_TransactionStatus)) {
+            return { errCode: 2, status: 'FAILED', errMessage: 'Giao dịch VNPay bị hủy hoặc chưa thanh toán thành công.' };
+        }
+        // A browser return identifies the session. Only IPN or the merchant API confirms settlement.
+        let evidence;
+        try {
+            ({ evidence } = await queryVnpay(session));
+        } catch { /* The customer can retry while VNPay or its notification is unavailable. */ }
+        if (evidence && evidence.transactionStatus !== '01') return finalizeVerified(id, 'vnpay', evidence, data.userId);
+        const current = await db.PaymentSession.findOne({ where, raw: true });
+        return (current && await finalizedVnpayResult(current)) || {
+            errCode: 2, status: 'PENDING', checkoutToken: id, errMessage: 'VNPay chưa xác nhận thanh toán. Vui lòng kiểm tra lại sau.'
+        };
     });
     const completeZalopay = data => resultOf(async () => {
-        if (!uuid(data.checkoutToken) || !positiveInteger(data.userId) ||
-            (data.apptransid !== undefined && typeof data.apptransid !== 'string')) fail('Thiếu phiên xác nhận ZaloPay hợp lệ.');
-        const session = await db.PaymentSession.findOne({ where: { id: data.checkoutToken, userId: data.userId, provider: 'zalopay' }, raw: true });
+        if (!positiveInteger(data.userId) || (data.checkoutToken !== undefined && !uuid(data.checkoutToken)) ||
+            (data.apptransid !== undefined && (typeof data.apptransid !== 'string' || !/^\d{6}_[a-f\d]{32}$/.test(data.apptransid))) ||
+            (!data.checkoutToken && !data.apptransid)) fail('Thiếu phiên xác nhận ZaloPay hợp lệ.');
+        const session = await db.PaymentSession.findOne({ where: { userId: data.userId, provider: 'zalopay',
+            ...(data.checkoutToken ? { id: data.checkoutToken } : { providerPaymentId: data.apptransid }) }, raw: true });
         if (!session || (data.apptransid && session.providerPaymentId !== data.apptransid)) fail('ZaloPay không khớp phiên thanh toán của bạn.', 403);
         if (isDemoSession(session)) fail('Phiên dữ liệu mẫu không thể gửi đến cổng thanh toán.', 2);
         if (session.status === 'REFUNDED') fail('Phiên ZaloPay này đã được hoàn tiền.', 2, { status: session.status });
@@ -251,8 +292,8 @@ function createPaymentGatewayService(db, dependencies = {}) {
     async function vnpayIpn(data) {
         try {
             try { validateVnpayNotice(data); } catch (_) { return { RspCode: '97', Message: 'Invalid signature' }; }
-            const session = await db.PaymentSession.findOne({ where: { id: data.vnp_TxnRef, provider: 'vnpay' }, raw: true });
-            if (!session) return { RspCode: '01', Message: 'Order not found' };
+            const session = await db.PaymentSession.findOne({ where: { id: sessionIdFromVnpayReference(data.vnp_TxnRef), provider: 'vnpay' }, raw: true });
+            if (!session || vnpayReference(session) !== data.vnp_TxnRef) return { RspCode: '01', Message: 'Order not found' };
             if (!sameAmount(data.vnp_Amount, session.providerAmount, session.currency)) return { RspCode: '04', Message: 'Invalid amount' };
             const result = await finalizeVerified(session.id, 'vnpay', vnpEvidence(data, 'ipn'));
             return result.duplicate ? { RspCode: '02', Message: 'Order already confirmed' } : { RspCode: '00', Message: 'Confirm Success' };
@@ -394,10 +435,9 @@ function createPaymentGatewayService(db, dependencies = {}) {
         try {
             if (session.provider === 'zalopay') return await queryZalopay(session);
             if (session.provider === 'vnpay') {
-                const response = await vnpRequest(queryData(session), 'querydr');
-                if (response.vnp_ResponseCode !== '00') return { errCode: 2, status: session.status, errMessage: `VNPay chưa có kết quả giao dịch (${response.vnp_ResponseCode}).` };
-                if (response.vnp_TransactionType !== '01') fail('VNPay trả giao dịch hoàn tiền, cần đối soát thủ công.', 3);
-                return finalizeVerified(session.id, 'vnpay', vnpEvidence(response, 'querydr'));
+                const { evidence, responseCode } = await queryVnpay(session);
+                if (!evidence) return { errCode: 2, status: session.status, errMessage: `VNPay chưa có kết quả giao dịch (${responseCode}).` };
+                return finalizeVerified(session.id, 'vnpay', evidence);
             }
             if (session.provider === 'paypal' && session.providerPaymentId) {
                 const payment = await paypalRequest(session.gatewayApiVersion === 'v2' ? `/v2/checkout/orders/${encodeURIComponent(session.providerPaymentId)}` : `/v1/payments/payment/${encodeURIComponent(session.providerPaymentId)}`);
@@ -419,7 +459,7 @@ function createPaymentGatewayService(db, dependencies = {}) {
         return { errCode: 0, data: result.rows.map(row => ({ ...row, isDemo: isDemoSession(row), gatewayOutcome: parse(row.gatewayOutcome) })), count: result.count,
             readiness: {
                 paypal: { configured: paypalConfigured(), webhookConfigured: !!env.PAYPAL_WEBHOOK_ID, mode: env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox' },
-                vnpay: { configured: vnpConfigured(), mode: env.VNP_URL && !env.VNP_URL.includes('sandbox') ? 'live' : 'sandbox', ipnUrlConfigured: !!env.VNP_IPN_URL },
+                vnpay: { configured: vnpConfigured(), mode: !vnp.paymentUrl.includes('sandbox') ? 'live' : 'sandbox', ipnUrlConfigured: !!env.VNP_IPN_URL },
                 zalopay: { configured: zalopay.isConfigured(), mode: env.ZALOPAY_MODE === 'live' ? 'live' : 'sandbox', callbackConfigured: !!env.ZALOPAY_CALLBACK_URL }
             } };
     });
@@ -598,8 +638,8 @@ function createPaymentGatewayService(db, dependencies = {}) {
                 const request = parse(refund.requestData);
                 if (otherRefunds.length && response.vnp_OrderInfo !== request.vnp_OrderInfo && refund.providerRefundId !== `vnpay-refund:${response.vnp_TransactionNo}`) return updateRefund(refund.id, { status: 'REVIEW_REQUIRED', lastError: 'Có nhiều lần hoàn VNPay; kết quả truy vấn chưa xác định được đúng yêu cầu hoàn. Cần đối soát merchant.' });
             } else {
-                const request = { vnp_RequestId: refund.requestId.replace(/-/g, ''), vnp_Version: '2.1.0', vnp_Command: 'refund', vnp_TmnCode: env.VNP_TMNCODE,
-                    vnp_TransactionType: Number(refund.amountVnd) === Number(session.totalPrice) ? '02' : '03', vnp_TxnRef: session.id, vnp_Amount: refund.providerAmount,
+                const request = { vnp_RequestId: refund.requestId.replace(/-/g, ''), vnp_Version: '2.1.0', vnp_Command: 'refund', vnp_TmnCode: vnp.merchant,
+                    vnp_TransactionType: Number(refund.amountVnd) === Number(session.totalPrice) ? '02' : '03', vnp_TxnRef: vnpayReference(session), vnp_Amount: refund.providerAmount,
                     vnp_TransactionNo: (session.providerPaymentId || '').replace(/^vnpay:/, ''), vnp_TransactionDate: session.gatewayTransactionDate || dateFormat(session.createdAt),
                     vnp_CreateBy: `staff-${refund.actorId || 'system'}`, vnp_CreateDate: dateFormat(now()), vnp_IpAddr: env.PAYMENT_SERVER_IP || '127.0.0.1', vnp_OrderInfo: `Hoan tien ${refund.id}` };
                 await db.PaymentRefund.update({ attempts: 1, requestData: JSON.stringify(request) }, { where: { id: refund.id } });

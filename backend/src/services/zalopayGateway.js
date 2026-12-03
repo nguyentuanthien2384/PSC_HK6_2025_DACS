@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { CommerceError, fail } = require('../utils/commerce');
+const { credential } = require('../utils/paymentConfig');
 
 const BASE_URLS = {
     sandbox: 'https://sb-openapi.zalopay.vn',
@@ -71,11 +72,12 @@ function safeUrl(value, allowLoopback = false) {
 const mac = (key, values) => crypto.createHmac('sha256', key).update(values.join('|'), 'utf8').digest('hex');
 
 function createZalopayGateway({ env = process.env, fetch: fetcher = global.fetch, now = () => new Date() } = {}) {
-    const appId = String(env.ZALOPAY_APP_ID ?? '').trim();
-    const key1 = typeof env.ZALOPAY_KEY1 === 'string' ? env.ZALOPAY_KEY1.trim() : '';
-    const key2 = typeof env.ZALOPAY_KEY2 === 'string' ? env.ZALOPAY_KEY2.trim() : '';
-    const mode = String(env.ZALOPAY_MODE || 'sandbox').trim();
-    const baseUrl = Object.hasOwn(BASE_URLS, mode) ? BASE_URLS[mode] : null;
+    const appId = String(env.ZALOPAY_APP_ID || env.ZALOPAY_APPID || '').trim();
+    const key1 = credential(env.ZALOPAY_KEY1);
+    const key2 = credential(env.ZALOPAY_KEY2);
+    const domain = String(env.ZALOPAY_DOMAIN || '').trim().replace(/\/+$/, '');
+    const mode = String(env.ZALOPAY_MODE || (domain === BASE_URLS.live ? 'live' : 'sandbox')).trim();
+    const baseUrl = Object.hasOwn(BASE_URLS, mode) && (!domain || domain === BASE_URLS[mode]) ? BASE_URLS[mode] : null;
     const callbackUrl = safeUrl(env.ZALOPAY_CALLBACK_URL);
     const isConfigured = () => Boolean(baseUrl && validAppId(appId) && key1 && key2 && (!env.ZALOPAY_CALLBACK_URL || callbackUrl));
 
@@ -91,9 +93,11 @@ function createZalopayGateway({ env = process.env, fetch: fetcher = global.fetch
 
     async function request(path, body) {
         try {
+            // Use form-encoded create/query as in Travel; preserve existing refund API format.
+            const form = ['/v2/create', '/v2/query'].includes(path);
             const response = await fetcher(`${baseUrl}${path}`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20000),
+                method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json', Accept: 'application/json' },
+                body: form ? new URLSearchParams(body).toString() : JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20000),
             });
             if (response.ok) {
                 const payload = parseProviderJson(await response.text());
@@ -116,8 +120,9 @@ function createZalopayGateway({ env = process.env, fetch: fetcher = global.fetch
             requireConfig();
             requireSession(session);
             const redirectUrl = safeUrl(returnUrl, mode === 'sandbox');
-            const appTime = now();
-            const remainingSeconds = Math.floor((new Date(session.expiresAt).getTime() - appTime.getTime()) / 1000);
+            const currentTime = now();
+            const appTime = new Date(session.createdAt || currentTime);
+            const remainingSeconds = Math.floor((new Date(session.expiresAt).getTime() - currentTime.getTime()) / 1000);
             const appUser = `dacs_${session.userId}`;
             if (!redirectUrl || !Number.isSafeInteger(remainingSeconds) || remainingSeconds < 300 || !/^dacs_[1-9]\d{0,44}$/.test(appUser) ||
                 session.providerPaymentId !== orderReference(session.id, appTime)) {
@@ -140,7 +145,7 @@ function createZalopayGateway({ env = process.env, fetch: fetcher = global.fetch
         const subResponseCode = readInteger(response.sub_return_code);
         const approvalUrl = safeUrl(response.order_url);
         if (responseCode !== 1 || !approvalUrl || approvalUrl.port || !approvalUrl.hostname.endsWith('.zalopay.vn')) {
-            const error = new CommerceError('ZaloPay chưa tạo được liên kết thanh toán. Vui lòng thử lại hoặc chọn phương thức thanh toán khác.', 3,
+            const error = new CommerceError(`ZaloPay chưa tạo được liên kết thanh toán (mã ${responseCode ?? 'không rõ'}${subResponseCode !== null ? `/${subResponseCode}` : ''}). Kiểm tra App ID, Key1 và cấu hình sandbox hoặc liên hệ cửa hàng.`, 3,
                 { gatewayError: 'ZALOPAY_CREATE', responseCode: String(responseCode), subResponseCode });
             error.createRejected = responseCode === 2 && CREATE_REJECTION_CODES.has(subResponseCode);
             throw error;

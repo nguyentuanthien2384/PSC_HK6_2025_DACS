@@ -14,7 +14,7 @@ export function getZaloPayCheckoutToken(userId, appTransId) {
 }
 
 export function clearZaloPayCheckoutToken(userId, appTransId, checkoutToken) {
-    if (getZaloPayCheckoutToken(userId, appTransId) === checkoutToken) {
+    if (checkoutToken && getZaloPayCheckoutToken(userId, appTransId) === checkoutToken) {
         try { window.sessionStorage.removeItem(zaloPayCheckoutKey(userId)); } catch { /* The return URL still identifies the session. */ }
     }
 }

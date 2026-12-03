@@ -12,6 +12,8 @@ const confirmationRequests = {
     zalopay: paymentOrderZaloPaySuccessService,
 };
 
+const zaloPayReference = /^\d{6}_[a-f\d]{32}$/;
+
 export default function PaymentResult({ provider }) {
     const { search } = useLocation();
     const dispatch = useDispatch();
@@ -36,11 +38,18 @@ export default function PaymentResult({ provider }) {
             if (provider === "paypal") params.paymentId = params.paymentId || params.token;
             if (provider === "vnpay") params.checkoutToken = params.checkoutToken || params.vnp_TxnRef;
             if (provider === "zalopay") {
-                const { apptransid } = params;
-                if (!apptransid) throw new Error("Không tìm thấy mã giao dịch ZaloPay.");
-                params = { checkoutToken: params.checkoutToken || getZaloPayCheckoutToken(userId, apptransid), apptransid };
+                const apptransid = params.apptransid || params.app_trans_id;
+                const checkoutToken = params.checkoutToken || getZaloPayCheckoutToken(userId, apptransid);
+                if (!apptransid && !checkoutToken) {
+                    throw new Error("Không tìm thấy mã giao dịch ZaloPay.");
+                }
+                if (!checkoutToken && !zaloPayReference.test(apptransid)) {
+                    throw new Error("Không tìm thấy phiên thanh toán. Vui lòng quay lại giỏ hàng.");
+                }
+                params = { checkoutToken, apptransid };
+            } else if (!params.checkoutToken) {
+                throw new Error("Không tìm thấy phiên thanh toán. Vui lòng quay lại giỏ hàng.");
             }
-            if (!params.checkoutToken) throw new Error("Không tìm thấy phiên thanh toán. Vui lòng quay lại giỏ hàng.");
             const result = await confirmationRequests[provider](params);
             if (!mounted.current || currentScope.current !== scope) return;
             const orderId = result?.orderId || result?.data?.id;
