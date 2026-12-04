@@ -11,6 +11,27 @@ const success = client.interceptors.response.use.mock.calls[0][0];
 const failure = client.interceptors.response.use.mock.calls[0][1];
 beforeEach(() => { localStorage.clear(); window.history.replaceState(null, "", "/login"); });
 
+test.each([
+    ["true", window.location.origin],
+    ["false", "http://localhost:6969"],
+])("configures API and media URLs when same-origin mode is %s", (sameOrigin, expectedBaseURL) => {
+    const originalEnv = process.env;
+    process.env = { ...originalEnv, REACT_APP_SAME_ORIGIN: sameOrigin, REACT_APP_BACKEND_URL: "http://localhost:6969/" };
+    try {
+        jest.isolateModules(() => {
+            require("axios").create.mockReturnValueOnce(client);
+            const { default: api, API_BASE_URL: baseURL } = require("./axios");
+            const resolveResponse = api.interceptors.response.use.mock.calls.at(-1)[0];
+            expect(baseURL).toBe(expectedBaseURL);
+            expect(resolveResponse({ data: { image: "/api/media/product-images/1/version/card" } })).toEqual({
+                image: `${expectedBaseURL}/api/media/product-images/1/version/card`,
+            });
+        });
+    } finally {
+        process.env = originalEnv;
+    }
+});
+
 test("request interceptor reads token added after importing the API client", () => {
     expect(request({ url: "/api/me", headers: {} }).headers.authorization).toBeUndefined();
     setAuth("token1", { id: 1 });

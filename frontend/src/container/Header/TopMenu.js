@@ -23,8 +23,8 @@ const TopMenu = (props) => {
         <div className="row">
           <div className="col-lg-7">
             <div className="float-left">
-              <p>Điện thoại: 0359568182 </p>
-              <p>email: admin@st.phenikaa-uni.edu.vn</p>
+              <p>Điện thoại: 0123456789 </p>
+              <p>email: hihihaha@huhu</p>
             </div>
           </div>
           <div className="col-lg-5">

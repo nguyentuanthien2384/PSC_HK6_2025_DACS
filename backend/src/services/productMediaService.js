@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const { randomUUID } = require('crypto');
+const { tmpdir } = require('node:os');
 const sharp = require('sharp');
 const { productImageUrl, contentImageUrl, imageVersion, imageDigest } = require('../utils/productImage');
 
@@ -12,8 +13,9 @@ const filePattern = /^(?:product|banner|blog)-images-\d+-(?:[a-f0-9]{64}|\d{1,16
 const mediaError = (status, message) => Object.assign(new Error(message), { status });
 
 function createProductMediaService(db, options = {}) {
+    const vercel = process.env.VERCEL === '1';
     const publicDir = path.resolve(options.publicDir || path.join(__dirname, '../../../frontend/public'));
-    const cacheDir = path.resolve(options.cacheDir || path.join(__dirname, '../../.cache/product-media'));
+    const cacheDir = path.resolve(options.cacheDir || (vercel ? path.join(tmpdir(), 'psc-product-media') : path.join(__dirname, '../../.cache/product-media')));
     const memory = new Map(), pending = new Map(), queue = [];
     const encode = options.encode || (async (source, variant) => sharp(source, { limitInputPixels: 40_000_000, failOn: 'error' })
         .rotate().resize({ width: variants[variant].width, height: variants[variant].height, fit: 'inside', withoutEnlargement: true })

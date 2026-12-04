@@ -10,8 +10,9 @@ if (!enabled) {
   }
   process.env.JWT_SECRET = 'integration-only-jwt-secret-at-least-32-characters';
   process.env.CORS_ORIGINS = 'http://localhost:3000';
-  process.env.PAYPAL_CLIENT_ID = '';
-  process.env.PAYPAL_CLIENT_SECRET = '';
+  process.env.ZALOPAY_APP_ID = '';
+  process.env.ZALOPAY_KEY1 = '';
+  process.env.ZALOPAY_KEY2 = '';
   process.env.VNP_TMNCODE = 'TESTCODE';
   process.env.VNP_HASHSECRET = 'integration-only-vnpay-signing-secret';
   process.env.VNP_RETURNURL = 'http://127.0.0.1:3001/payment/vnpay_return';
@@ -246,10 +247,10 @@ if (!enabled) {
     const messages = await call(`/api/load-message?roomId=${room.data.id}`, { token: f.buyer.token });
     assert.equal(messages.data[0].userData.password, undefined); assert.equal(messages.data[0].userData.usertoken, undefined);
   });
-  test('optional unconfigured PayPal and SMTP return actionable errors', async () => {
+  test('optional unconfigured ZaloPay and SMTP return actionable errors', async () => {
     const f = await fixture(); await add(f);
-    const paypal = await call('/api/payment-order', { token: f.buyer.token, method: 'POST', body: payload(f) });
-    assert.equal(paypal.errCode, 3);
+    const zalopay = await call('/api/payment-order-zalopay', { token: f.buyer.token, method: 'POST', body: payload(f) });
+    assert.equal(zalopay.errCode, 3);
     const email = await call('/api/send-forgotpassword-email', { method: 'POST', body: { email: 'test@example.com' } });
     assert.equal(email.status, 503);
   });

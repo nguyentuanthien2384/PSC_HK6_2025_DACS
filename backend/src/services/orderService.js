@@ -1,5 +1,4 @@
 import db from '../models/index';
-import { EXCHANGE_RATES } from '../utils/constants';
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { createCommerceService } = require('./commerceService');
@@ -94,27 +93,20 @@ const retryDelivery = delivery.retryDelivery;
 const startReturnToWarehouse = delivery.startReturnToWarehouse;
 const receiveUndeliveredReturn = delivery.receiveUndeliveredReturn;
 
-function configurePaypal() {
-    if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET) fail('Cổng PayPal chưa được cấu hình. Vui lòng chọn thanh toán khi nhận hàng.', 3);
-}
 const paymentGateway = require('./paymentGatewayService').gateway;
-const frontendUrl = () => (process.env.URL_REACT || 'http://localhost:3000').replace(/\/+$/, '');
 
 async function newSession(data, provider) {
     return commerce.transaction(async tx => {
         const checkout = await commerce.quote(data, tx);
         if (checkout.totalPrice <= 0) fail('Giá trị thanh toán trực tuyến phải lớn hơn 0.');
-        const currency = provider === 'paypal' ? 'USD' : 'VND';
-        const exchangeRate = Number(process.env.USD_EXCHANGE_RATE || EXCHANGE_RATES.USD);
-        if (provider === 'paypal' && (!Number.isFinite(exchangeRate) || exchangeRate <= 0)) fail('Tỷ giá thanh toán PayPal chưa hợp lệ.', 3);
+        const currency = 'VND';
         if (provider === 'vnpay' && checkout.totalPrice < 5000) fail('VNPay yêu cầu giá trị thanh toán tối thiểu 5.000 ₫.', 3);
         if (provider === 'vnpay' && checkout.totalPrice > 9999999999) fail('Giá trị thanh toán vượt giới hạn của VNPay.', 3);
-        const providerAmount = provider === 'paypal' ? (checkout.totalPrice / exchangeRate).toFixed(2)
-            : String(BigInt(checkout.totalPrice) * (provider === 'vnpay' ? 100n : 1n));
+        const providerAmount = String(BigInt(checkout.totalPrice) * (provider === 'vnpay' ? 100n : 1n));
         if (Number(providerAmount) <= 0) fail('Giá trị thanh toán trực tuyến không hợp lệ.');
         const id = crypto.randomUUID();
         const createdAt = new Date();
-        const usesV2 = ['paypal', 'zalopay', 'vnpay'].includes(provider);
+        const usesV2 = ['zalopay', 'vnpay'].includes(provider);
         return db.PaymentSession.create({ id, userId: checkout.userId, provider, gatewayApiVersion: usesV2 ? 'v2' : 'v1',
             ...(provider === 'zalopay' ? { providerPaymentId: orderReference(id, createdAt) } : {}),
             ...(provider === 'vnpay' ? { gatewayTransactionDate: formatDate(createdAt) } : {}),
@@ -122,24 +114,6 @@ async function newSession(data, provider) {
             createdAt, expiresAt: new Date(createdAt.getTime() + 30 * 60 * 1000) }, { transaction: tx });
     });
 }
-
-const paymentOrder = data => resultOf(async () => {
-    configurePaypal();
-    const session = await newSession(data, 'paypal');
-    try {
-        const payment = await paymentGateway().createPaypalPayment(session,
-            `${frontendUrl()}/payment/success?checkoutToken=${session.id}`, `${frontendUrl()}/order/${data.userId}?paymentCancelled=1`);
-        session.providerPaymentId = payment.id;
-        await session.save();
-        return { errCode: 0, link: payment.approvalUrl, checkoutToken: session.id, totalPrice: Number(session.totalPrice), currency: 'VND', providerAmount: session.providerAmount, providerCurrency: session.currency };
-    } catch (error) {
-        session.status = 'FAILED';
-        await session.save();
-        fail('Không thể khởi tạo thanh toán PayPal. Vui lòng thử lại hoặc chọn thanh toán khi nhận hàng.', 3);
-    }
-});
-
-const paymentOrderSuccess = data => paymentGateway().completePaypal(data);
 
 const paymentOrderVnpay = req => resultOf(async () => {
     const config = vnpayConfig();
@@ -188,4 +162,4 @@ const confirmOrderVnpay = data => resultOf(async () => {
     return { errCode: 0, errMessage: 'Chữ ký giao dịch hợp lệ.' };
 });
 
-module.exports = { createNewOrder, getAllOrders, getDetailOrderById, updateStatusOrder, getAllOrdersByUser, getAllOrdersByShipper, getAvailableOrdersForShipper, getActiveShippers, rateShipper, confirmOrder, updateImageOrder, reportDeliveryFailure, retryDelivery, startReturnToWarehouse, receiveUndeliveredReturn, paymentOrder, paymentOrderSuccess, paymentOrderVnpay, paymentOrderVnpaySuccess, confirmOrderVnpay, paymentOrderZalopay, paymentOrderZalopaySuccess };
+module.exports = { createNewOrder, getAllOrders, getDetailOrderById, updateStatusOrder, getAllOrdersByUser, getAllOrdersByShipper, getAvailableOrdersForShipper, getActiveShippers, rateShipper, confirmOrder, updateImageOrder, reportDeliveryFailure, retryDelivery, startReturnToWarehouse, receiveUndeliveredReturn, paymentOrderVnpay, paymentOrderVnpaySuccess, confirmOrderVnpay, paymentOrderZalopay, paymentOrderZalopaySuccess };

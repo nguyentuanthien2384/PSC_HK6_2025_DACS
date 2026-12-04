@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import db from '../models/index';
 import CommonUtils from '../utils/CommonUtils';
-require('dotenv').config();
+require('../config/env');
 
 const rejectAuthentication = (res, message = 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn') =>
     res.status(401).json({ errCode: 401, status: false, errMessage: message, refresh: true });

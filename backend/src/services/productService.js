@@ -1,6 +1,6 @@
 import db from "../models/index";
 
-require('dotenv').config();
+require('../config/env');
 const { Op, literal } = require("sequelize");
 const { createCommerceService } = require('./commerceService');
 const { resultOf, fail, positiveInteger, money } = require('../utils/commerce');

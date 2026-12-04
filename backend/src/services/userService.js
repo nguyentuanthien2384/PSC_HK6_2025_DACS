@@ -6,7 +6,7 @@ import CommonUtils from '../utils/CommonUtils';
 const { createAdminAccountService } = require('./adminAccountService');
 const { recordAdminAudit } = require('./adminAuditService');
 const { Op } = require('sequelize');
-require('dotenv').config();
+require('../config/env');
 
 const fail = (errCode, errMessage) => ({ errCode, errMessage });
 const ok = (extra = {}) => ({ errCode: 0, errMessage: 'OK', ...extra });

@@ -21,7 +21,6 @@ const DetailBlog = lazyPage(() => import("./container/Blog/DetailBlog"));
 const VnpayPaymentPage = lazyPage(() => import("./container/Order/VnpayPaymentPage"));
 const VnpayPaymentSuccess = lazyPage(() => import("./container/Order/VnpayPaymentSuccess"));
 const ZaloPayPaymentSuccess = lazyPage(() => import("./container/Order/ZaloPayPaymentSuccess"));
-const PaymentSuccess = lazyPage(() => import("./container/User/PaymentSuccess"));
 const UserHomePage = lazyPage(() => import("./container/User/UseHomePage"));
 const HomePageAdmin = lazyPage(() => import("./container/System/HomePageAdmin"));
 const VerifyEmail = lazyPage(() => import("./container/System/Email/VerifyEmail"));
@@ -163,16 +162,6 @@ function App() {
                         <>
                             <TopMenu />
                             <RequireAuth owner><OrderHomePage /></RequireAuth>
-                            <Footer />
-                        </>
-                    }
-                />
-                <Route
-                    path="/payment/success"
-                    element={
-                        <>
-                            <Header />
-                            <RequireAuth><PaymentSuccess /></RequireAuth>
                             <Footer />
                         </>
                     }

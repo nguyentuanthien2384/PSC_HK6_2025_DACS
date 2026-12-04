@@ -188,12 +188,12 @@ async function seedDemoData({ now = new Date(), password = process.env.SEED_DEMO
           used.set(pair, order.createdAt);
         }
         if (order.isPaymentOnlien === 1) {
-          const provider = key % 2 ? 'vnpay' : 'paypal';
+          const provider = key % 2 ? 'vnpay' : 'zalopay';
           await create('PaymentSession', {
             id: crypto.randomUUID(), userId: customerId, provider, providerPaymentId: `DEMO-${provider}-${order.id}`,
             orderId: order.id, status: 'COMPLETED', totalPrice: order.totalPrice,
-            providerAmount: provider === 'vnpay' ? String(order.totalPrice * 100) : (order.totalPrice / (Number(process.env.USD_EXCHANGE_RATE) || 24300)).toFixed(2),
-            currency: provider === 'vnpay' ? 'VND' : 'USD',
+            providerAmount: provider === 'vnpay' ? String(order.totalPrice * 100) : String(order.totalPrice),
+            currency: 'VND',
             checkoutData: JSON.stringify({ userId: customerId, addressUserId: order.addressUserId, typeShipId: order.typeShipId, voucherId: order.voucherId,
               note: order.note, lines, subtotal, shippingFee, discountAmount, totalPrice: order.totalPrice }),
             expiresAt: new Date(order.createdAt.getTime() + 30 * 60000), createdAt: order.createdAt, updatedAt: order.createdAt,

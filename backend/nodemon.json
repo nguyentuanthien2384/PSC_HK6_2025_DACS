@@ -1,6 +1,7 @@
 {
   "watch": ["src"],
   "ext": "js,mjs,cjs,json",
+  "delay": 600,
   "ignore": ["node_modules/**", "node_modules/.cache/**"],
   "env": {
     "BABEL_DISABLE_CACHE": "1"

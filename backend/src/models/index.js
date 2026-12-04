@@ -1,39 +1,53 @@
 "use strict";
 require("../config/env");
-const fs = require("fs");
-const path = require("path");
 const Sequelize = require("sequelize");
 const process = require("process");
-const basename = path.basename(__filename);
 const env = process.env.NODE_ENV || "development";
 const db = {};
 
-let sequelize;
 const customizeConfig = require('../config/config')[env];
 if (!customizeConfig) throw new Error(`Unsupported NODE_ENV: ${env}`);
-sequelize = new Sequelize(customizeConfig.database, customizeConfig.username, customizeConfig.password, customizeConfig);
-// if (config.use_env_variable) {
-//   sequelize = new Sequelize(process.env[config.use_env_variable], config);
-// } else {
-//   sequelize = new Sequelize(config.database, config.username, config.password, config);
-// }
+const sequelize = new Sequelize(customizeConfig.database, customizeConfig.username, customizeConfig.password, customizeConfig);
 
-fs.readdirSync(__dirname)
-    .filter((file) => {
-        return (
-            file.indexOf(".") !== 0 &&
-            file !== basename &&
-            file.slice(-3) === ".js" &&
-            file.indexOf(".test.js") === -1
-        );
-    })
-    .forEach((file) => {
-        const model = require(path.join(__dirname, file))(
-            sequelize,
-            Sequelize.DataTypes
-        );
-        db[model.name] = model;
-    });
+// Explicit imports let Vercel trace the models into the function bundle.
+const modelFactories = [
+    require("./AddressUser"),
+    require("./AdminAudit"),
+    require("./allcode"),
+    require("./banner"),
+    require("./blog"),
+    require("./comment"),
+    require("./inventoryAdjustment"),
+    require("./Message"),
+    require("./notification"),
+    require("./orderdetail"),
+    require("./orderEvent"),
+    require("./orderproduct"),
+    require("./PaymentRefund"),
+    require("./paymentSession"),
+    require("./product"),
+    require("./ProductDetail"),
+    require("./productDetailSize"),
+    require("./ProductImage"),
+    require("./Receipt"),
+    require("./ReceiptDetail"),
+    require("./returnRequest"),
+    require("./RoomMessage"),
+    require("./shipment"),
+    require("./shipperRating"),
+    require("./shopcart"),
+    require("./StockMovement"),
+    require("./Supplier"),
+    require("./typeship"),
+    require("./typevoucher"),
+    require("./user"),
+    require("./voucher"),
+    require("./voucherused"),
+];
+for (const factory of modelFactories) {
+    const model = factory(sequelize, Sequelize.DataTypes);
+    db[model.name] = model;
+}
 
 Object.keys(db).forEach((modelName) => {
     if (db[modelName].associate) {

@@ -299,14 +299,6 @@ const updateStatusOrderService = (data) => {
 const getAllOrdersByUser = (userId, { signal, fresh } = {}) => {
     return readRequest(`/api/get-all-order-by-user`, { signal, fresh, params: { userId: userId } })
 }
-const paymentOrderService = (data) => {
-    return axios.post(`/api/payment-order`, data)
-
-}
-const paymentOrderSuccessService = (data) => {
-    return axios.post(`/api/payment-order-success`, data)
-
-}
 const paymentOrderVnpaySuccessService = (data) => {
     return axios.post(`/api/payment-order-vnpay-success`, data)
 
@@ -446,7 +438,7 @@ export {
     getProductFeatureService, getProductNewService, saveUserVoucherService, getAllVoucherByUserIdService, addShopCartService,
     getAllShopCartByUserIdService, deleteItemShopCartService, createNewOrderService, createNewAddressUserrService, getAllAddressUserByUserIdService,
     deleteAddressUserService, editAddressUserService, getDetailAddressUserByIdService, getAllOrder, getDetailOrder, updateStatusOrderService,
-    getAllOrdersByUser, paymentOrderService, paymentOrderSuccessService, createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getAllCategoryBlogService,
+    getAllOrdersByUser, createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getAllCategoryBlogService,
     createNewcommentService, getAllcommentByBlogIdService, ReplycommentService, deletecommentService, getFeatureBlog, getNewBlog, getCountCardStatistic, getCountStatusOrder,
     getStatisticByMonth, getStatisticByDay, checkPhonenumberEmail, createNewSupplierService, updateSupplierService, deleteSupplierService, getDetailSupplierByIdService,
     getAllSupplier, createNewReceiptService, getAllReceipt, getDetailReceiptByIdService, deleteReceiptService, updateReceiptService, createNewReceiptDetailService,

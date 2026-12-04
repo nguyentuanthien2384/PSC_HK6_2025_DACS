@@ -50,7 +50,7 @@ function Footer() {
         </div>
         <div className="footer-bottom row align-items-center">
           <p className="footer-text m-0 col-lg-12">
-            Đồ án cơ sở · Nhóm 6. Thiết kế giao diện từ{" "}
+           Nopiko{" "}
             {/* Preserve the original template attribution. */}
             <a href="https://colorlib.com" target="_blank" rel="noopener noreferrer">Colorlib</a>.
           </p>

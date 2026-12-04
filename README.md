@@ -6,9 +6,11 @@
 
 - Node.js 20.9 trở lên và npm (local đang dùng Node.js 24).
 - MySQL 8, một database và tài khoản có quyền tạo/cập nhật bảng.
-- SMTP để gửi email và tài khoản merchant sandbox cho từng cổng PayPal, VNPay hoặc ZaloPay cần thử. COD hoạt động độc lập với các dịch vụ này.
+- SMTP để gửi email và tài khoản merchant sandbox cho từng cổng VNPay hoặc ZaloPay cần thử. COD hoạt động độc lập với các dịch vụ này.
 
 ## Cài đặt và cấu hình
+
+Để triển khai React và Express trong một project Vercel, xem [hướng dẫn Vercel](DEPLOY_VERCEL.md).
 
 Chạy tại thư mục dự án:
 
@@ -76,7 +78,7 @@ Có thể đặt `SEED_DEMO_PASSWORD` trong `backend/.env` trước lần nạp 
 
 Đơn mẫu gồm 12 chờ xác nhận, 8 chờ lấy hàng, 8 đang giao, 60 đã giao và 8 đã hủy. Lịch sử đã giao trải trong 180 ngày trước thời điểm seed, có đơn trong ngày để test thống kê. Có sản phẩm còn hàng, còn 1–3 đơn vị, hết hàng và ngừng kinh doanh; tồn kho được tính từ nhập hàng trừ đơn chưa hủy. Voucher có mã đang hiệu lực, hết hạn, chưa mở, hết lượt, đã lưu và đã dùng.
 
-Các khách đầu tiên có sẵn giỏ hàng, địa chỉ và voucher để thử checkout COD. Shipper có đơn đang giao; đơn chờ lấy hàng chưa gán shipper để thử nhận giao. 20 đơn đã giao có trạng thái thanh toán online và phiên `COMPLETED` **mô phỏng**, không phải giao dịch thật với PayPal/VNPay và không gửi email hay yêu cầu tới cổng thanh toán.
+Các khách đầu tiên có sẵn giỏ hàng, địa chỉ và voucher để thử checkout COD. Shipper có đơn đang giao; đơn chờ lấy hàng chưa gán shipper để thử nhận giao. 20 đơn đã giao có trạng thái thanh toán online và phiên `COMPLETED` **mô phỏng**, không phải giao dịch thật với VNPay/ZaloPay và không gửi email hay yêu cầu tới cổng thanh toán.
 
 `db:verify:demo` kiểm tra liên kết dữ liệu, tồn kho, giá chốt đơn và truy cập API bằng các vai trò trên database đã seed. Không dùng `test:integration` với database đang làm việc; bộ integration cần database kiểm thử riêng.
 
@@ -147,7 +149,6 @@ Nếu database hoặc JWT chưa được cấu hình đúng, backend báo lỗi 
 
 Điền thông tin merchant vào `backend/.env.local` theo `backend/.env.example` rồi khởi động lại backend. Git bỏ qua `.env.local` và backend ưu tiên file này trước `.env`. Đặt `URL_REACT` và `CORS_ORIGINS` đúng với URL khách mở để đăng nhập. Chẳng hạn khi chạy frontend ở `http://127.0.0.1:3001`, dùng chính origin đó cho URL trả về. Trang thanh toán hiển thị cổng nào đang khả dụng và luôn cho phép chọn COD. Xem thêm [hướng dẫn cấu hình và thử thanh toán VNPay, ZaloPay](PAYMENT_SETUP.md).
 
-- **PayPal Sandbox** dùng `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` và `USD_EXCHANGE_RATE` để quy đổi từ VND sang USD theo tỷ giá cửa hàng. Dùng tài khoản người mua sandbox để phê duyệt. Để nhận thông báo máy chủ, đăng ký URL HTTPS `/api/payments/paypal/webhook` cho ứng dụng sandbox và điền `PAYPAL_WEBHOOK_ID` của webhook đó. [Tài liệu PayPal Orders v2](https://developer.paypal.com/api/orders/v2/)
 - **VNPay Sandbox** dùng `VNP_TMNCODE`, `VNP_HASHSECRET` và `VNP_URL`. Có thể dùng cặp alias `VNPAY_TMN_CODE` và `VNPAY_SECRET_KEY`. Để `VNP_RETURNURL` trống nếu muốn dùng origin hợp lệ của checkout hoặc `URL_REACT`. Backend xác nhận kết quả qua IPN hoặc truy vấn `querydr`. Khi đăng ký IPN với VNPay, dùng URL HTTPS `/api/payments/vnpay/ipn` và ghi lại địa chỉ đã đăng ký vào `VNP_IPN_URL`. [Tài liệu VNPay và dữ liệu thẻ thử](https://sandbox.vnpayment.vn/apis/vnpay-demo/)
 - **ZaloPay Sandbox** dùng `ZALOPAY_MODE=sandbox`, `ZALOPAY_APP_ID` (hoặc `ZALOPAY_APPID`), `ZALOPAY_KEY1` để ký yêu cầu và `ZALOPAY_KEY2` để xác thực callback. Đăng ký URL HTTPS `/api/payments/zalopay/callback` trên cổng merchant hoặc điền URL đầy đủ vào `ZALOPAY_CALLBACK_URL`. Backend có thể truy vấn trạng thái khi chưa nhận được callback. [Tài liệu ZaloPay](https://docs.zalopay.vn/docs/developer-tools/integration-guide/)
 
@@ -174,12 +175,12 @@ Hai migration mới là `zzzz-20261012-delivery-ratings.js` và `zzzzz-20261012-
 - **Ba cách giao hàng:** shipper cửa hàng, GHN và GHTK. Hãng vận chuyển có booking, mã vận đơn lưu database, đồng bộ và webhook truy vấn lại API hãng. Khóa đồng thời và giữ mã sau timeout ngăn tạo vận đơn trùng; đơn hãng không thể bị shipper nội bộ thao tác.
 - **Giao thất bại/hoàn kho:** lưu lý do, giới hạn giao lại, nhận hàng hoàn thực tế và chỉ cộng tồn bán lại được một lần. Bảo vệ phiếu nhập gốc sau hàng bán/hoàn để giữ đúng lịch sử tồn và giá vốn.
 - **Trả hàng/hoàn tiền:** yêu cầu trả cả đơn trong hạn, duyệt/từ chối, mã gửi trả, kiểm tra hàng, hoàn COD có minh chứng chuyển khoản thủ công hoặc hoàn online qua cổng gốc. Thiếu merchant giữ chờ hoàn; hàng chưa thu tiền không sinh khoản hoàn.
-- **Thanh toán:** PayPal Orders v2 cho phiên mới, tương thích phiên v1 cũ; IPN VNPay và webhook PayPal xác minh chữ ký/giao dịch/số tiền. Ledger hoàn tiền, xử lý giao dịch đã thu nhưng chưa tạo đơn và trang đối soát `/system/home/payment-reconciliation` cho nhân viên/admin.
+- **Thanh toán:** IPN VNPay và callback ZaloPay xác minh chữ ký/giao dịch/số tiền. Ledger hoàn tiền, xử lý giao dịch đã thu nhưng chưa tạo đơn và trang đối soát `/system/home/payment-reconciliation` cho nhân viên/admin.
 - **Thông báo:** lưu theo tài khoản, chưa đọc/đã đọc, liên kết đơn và nhật ký bất biến; socket phát sau commit, frontend có polling dự phòng.
 - **Báo cáo:** tách tổng đơn, tiền đã hoàn và doanh thu sau hoàn; Excel dùng cùng dữ liệu. Hoàn được quy về kỳ giao của đơn gốc, chưa phải báo cáo dòng tiền theo ngày hoàn. Lợi nhuận vẫn là ước tính.
 - **Hướng dẫn mua hàng:** `/about` và footer dùng nội dung tiếng Việt, liên kết đúng tính năng đang hoạt động.
 
-Đã áp dụng 5 migration bổ sung vào `ecom`, giữ nguyên 96 đơn, 240 dòng hàng, 39 tài khoản, 87 sản phẩm và 16 phiếu nhập hiện có. Không reset database. Xem [cấu hình và kiểm thử sandbox](docs/integrations.md) để điền khóa GHN/GHTK/PayPal/VNPay và đăng ký webhook HTTPS.
+Đã áp dụng 5 migration bổ sung vào `ecom`, giữ nguyên 96 đơn, 240 dòng hàng, 39 tài khoản, 87 sản phẩm và 16 phiếu nhập hiện có. Không reset database. Xem [hướng dẫn cấu hình và thử thanh toán VNPay, ZaloPay](PAYMENT_SETUP.md) để điền khóa VNPay/ZaloPay và đăng ký webhook HTTPS.
 
 Luồng nội bộ hoạt động với database thật. Kiểm thử provider dùng phản hồi API có kiểm soát; **chưa có giao dịch sandbox trực tiếp với nhà cung cấp** vì chưa có tài khoản/khóa merchant. SMTP cần cấu hình để xác nhận gửi email thật. Hiện trả cả đơn; chưa có đổi hàng tự động hoặc trả một phần từng sản phẩm.
 
@@ -240,7 +241,7 @@ npm --prefix backend run db:migrate
 npm --prefix backend run test:integration
 ```
 
-VNPay trong bộ test dùng chữ ký thử nghiệm do test tạo; PayPal/GHN/GHTK dùng phản hồi API kiểm soát. Kết quả xác minh nghiệp vụ, HTTP, transaction và chống lặp, không thay thế việc thử trực tiếp tài khoản sandbox của nhà cung cấp.
+VNPay trong bộ test dùng chữ ký thử nghiệm do test tạo; ZaloPay/GHN/GHTK dùng phản hồi API kiểm soát. Kết quả xác minh nghiệp vụ, HTTP, transaction và chống lặp, không thay thế việc thử trực tiếp tài khoản sandbox của nhà cung cấp.
 
 Bản production build tạo bundle thành công, còn các cảnh báo ESLint từ giao diện cũ và dependency động của react-datepicker. Cần tiếp tục cải thiện các liên kết/biến không dùng, hook dependency và kích thước bundle. Đã kiểm tra giao diện trực tiếp bằng trình duyệt với backend/MySQL local; chưa kiểm thử email hoặc giao dịch thanh toán thật.
 

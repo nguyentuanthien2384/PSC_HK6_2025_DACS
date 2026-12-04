@@ -22,8 +22,8 @@ function fixture(orderCount = 1) {
         OrderEvent: [{ id: 2, orderId: 1, title: 'Delivered' }, { id: 1, orderId: 1, title: 'Assigned' }],
         ReturnRequest: [{ id: 1, orderId: 1, status: 'REJECTED' }, { id: 2, orderId: 1, status: 'REFUND_PENDING', refundProof: 'private-proof', refundReference: 'private-reference', payoutDetails: 'private-account' }],
         Shipment: [{ id: 1, orderId: 1, status: 'DELIVERED', requestData: 'private-carrier-request', leaseUntil: new Date() }],
-        PaymentSession: [{ id: 'session', orderId: 1, provider: 'paypal', status: 'COMPLETED', totalPrice: 25000,
-            providerPaymentId: 'DEMO-paypal-1', checkoutData: 'private-checkout', gatewayOutcome: 'private-gateway' }],
+        PaymentSession: [{ id: 'session', orderId: 1, provider: 'vnpay', status: 'COMPLETED', totalPrice: 25000,
+            providerPaymentId: 'DEMO-vnpay-1', checkoutData: 'private-checkout', gatewayOutcome: 'private-gateway' }],
         TypeVoucher: [{ id: 1, typeVoucher: 'percent', value: 10, maxValue: 5000 }],
         OrderDetail: Array.from({ length: orderCount * 3 }, (_, index) => ({ id: index + 1, orderId: Math.floor(index / 3) + 1,
             productId: index % 2 + 11, quantity: 1, realPrice: 10000 })),
@@ -78,7 +78,7 @@ function loadOrderService(db) {
     loaded.filename = filename;
     loaded.paths = Module._nodeModulePaths(path.dirname(filename));
     const requireOriginal = loaded.require.bind(loaded);
-    loaded.require = name => name === '../models/index' ? db : name === '../utils/constants' ? { EXCHANGE_RATES: { USD: 25000 } } : requireOriginal(name);
+    loaded.require = name => name === '../models/index' ? db : requireOriginal(name);
     loaded._compile(code, filename);
     return loaded.exports;
 }

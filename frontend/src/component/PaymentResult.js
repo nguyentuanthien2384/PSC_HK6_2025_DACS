@@ -2,12 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { ChooseVoucherStart, getItemCartStart } from "../action/ShopCartAction";
-import { paymentOrderSuccessService, paymentOrderVnpaySuccessService, paymentOrderZaloPaySuccessService } from "../services/userService";
+import { paymentOrderVnpaySuccessService, paymentOrderZaloPaySuccessService } from "../services/userService";
 import { getUser } from "../utils/token";
 import { clearZaloPayCheckoutToken, getZaloPayCheckoutToken, isDemoPayment } from "../utils/payments";
 
 const confirmationRequests = {
-    paypal: paymentOrderSuccessService,
     vnpay: paymentOrderVnpaySuccessService,
     zalopay: paymentOrderZaloPaySuccessService,
 };
@@ -35,7 +34,6 @@ export default function PaymentResult({ provider }) {
         try {
             let params = Object.fromEntries(new URLSearchParams(search));
             if (params.cancelled === 'true') throw new Error("Bạn đã hủy thanh toán. Đơn hàng chưa được xác nhận.");
-            if (provider === "paypal") params.paymentId = params.paymentId || params.token;
             if (provider === "vnpay") params.checkoutToken = params.checkoutToken || params.vnp_TxnRef;
             if (provider === "zalopay") {
                 const apptransid = params.apptransid || params.app_trans_id;

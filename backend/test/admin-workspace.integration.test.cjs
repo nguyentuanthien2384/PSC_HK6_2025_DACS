@@ -13,7 +13,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     }
     process.env.JWT_SECRET = 'admin-workspace-integration-only-secret-32-characters';
     process.env.CORS_ORIGINS = 'http://localhost:3000';
-    for (const key of ['VNP_TMNCODE', 'VNP_HASHSECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'GHN_TOKEN', 'GHTK_TOKEN', 'EMAIL_APP', 'EMAIL_APP_PASSWORD']) process.env[key] = '';
+    for (const key of ['VNP_TMNCODE', 'VNP_HASHSECRET', 'ZALOPAY_APP_ID', 'ZALOPAY_KEY1', 'ZALOPAY_KEY2', 'GHN_TOKEN', 'GHTK_TOKEN', 'EMAIL_APP', 'EMAIL_APP_PASSWORD']) process.env[key] = '';
     require('@babel/register')({ cache: false });
     const db = require('../src/models');
     const { createApp } = require('../src/app');
@@ -77,9 +77,9 @@ if (process.env.RUN_DB_TESTS !== 'true') {
         };
         return { tag, admin, staff, buyer, courier, product, variant, receipt, order };
     }
-    const payment = (f, overrides = {}) => db.PaymentSession.create({ id: crypto.randomUUID(), userId: f.buyer.id, provider: 'paypal',
-        providerPaymentId: `admin-fixture-${crypto.randomUUID()}`, status: 'PENDING', totalPrice: 100000, providerAmount: '4.00',
-        currency: 'USD', checkoutData: '{}', expiresAt: new Date(Date.now() + 86400000), ...overrides });
+    const payment = (f, overrides = {}) => db.PaymentSession.create({ id: crypto.randomUUID(), userId: f.buyer.id, provider: 'zalopay',
+        providerPaymentId: `admin-fixture-${crypto.randomUUID()}`, status: 'PENDING', totalPrice: 100000, providerAmount: '100000',
+        currency: 'VND', checkoutData: '{}', expiresAt: new Date(Date.now() + 86400000), ...overrides });
 
     test('admin order HTTP filters are literal, paged and unique; bulk transactions report partial results with one atomic audit per actual change', async () => {
         const f = await fixture();

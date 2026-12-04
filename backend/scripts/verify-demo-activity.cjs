@@ -179,13 +179,13 @@ async function verifyDatabase(database) {
       assert.equal(order.statusId, 'S6', `${label}: only delivered activity orders have simulated online payments`);
       const payment = payments[0], checkout = parseJson(payment.checkoutData, `Payment ${payment.id}`);
       assert.equal(payment.status, 'COMPLETED', `${label}: payment is not completed`);
-      assert.ok(['vnpay', 'paypal'].includes(payment.provider), `${label}: unsupported simulated payment provider`);
+      assert.ok(['vnpay', 'zalopay'].includes(payment.provider), `${label}: unsupported simulated payment provider`);
       assert.equal(payment.providerPaymentId, `DEMO-V2-${payment.provider}-${order.id}`, `${label}: simulated provider reference missing`);
       assert.equal(Number(payment.userId), customerId, `${label}: payment owner differs from customer`);
       assert.equal(Number(payment.totalPrice), Number(order.totalPrice), `${label}: payment total differs from order`);
-      assert.equal(payment.currency, payment.provider === 'vnpay' ? 'VND' : 'USD', `${label}: wrong provider currency`);
+      assert.equal(payment.currency, 'VND', `${label}: wrong provider currency`);
       if (payment.provider === 'vnpay') assert.equal(Number(payment.providerAmount), Number(order.totalPrice) * 100, `${label}: incorrect VNPay amount`);
-      else assert.ok(/^\d+\.\d{2}$/.test(payment.providerAmount) && Number(payment.providerAmount) > 0, `${label}: incorrect PayPal amount`);
+      else assert.equal(Number(payment.providerAmount), Number(order.totalPrice), `${label}: incorrect ZaloPay amount`);
       chronology(payment, ['createdAt', 'paidAt', 'updatedAt'], `Payment ${payment.id}`);
       assert.ok(timestamp(payment.paidAt, label) <= timestamp(order.deliveredAt, label), `${label}: payment follows delivery`);
       for (const key of ['addressUserId', 'typeShipId', 'subtotal', 'shippingFee', 'discountAmount', 'totalPrice']) assert.equal(Number(checkout[key]), Number(order[key]), `${label}: checkout ${key} differs from saved order`);

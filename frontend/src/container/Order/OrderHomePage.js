@@ -1,13 +1,12 @@
 import { getUser } from "../../utils/token";
 import React, { useEffect, useRef, useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import {
     getAllAddressUserByUserIdService,
     createNewAddressUserrService,
     getAllTypeShip,
     createNewOrderService,
-    paymentOrderService,
     getPaymentMethods,
     paymentOrderZaloPayService,
 } from "../../services/userService";
@@ -27,7 +26,7 @@ import { cartSubtotal, createCheckoutPayload, discountedSubtotal } from "../../u
 import { preferredAddressIndex } from "../../utils/address";
 import { paymentProviderLabels, redirectToPayment } from "../../utils/payments";
 
-const onlinePaymentRequests = { paypal: paymentOrderService, zalopay: paymentOrderZaloPayService };
+const onlinePaymentRequests = { zalopay: paymentOrderZaloPayService };
 const initialPaymentMethods = { loading: true, error: false, data: {} };
 
 function OrderHomePage(props) {
@@ -35,8 +34,6 @@ function OrderHomePage(props) {
     const [dataAddressUser, setdataAddressUser] = useState([]);
     const userId = getUser()?.id;
     const navigate = useNavigate();
-    const { search } = useLocation();
-    const paymentCancelled = new URLSearchParams(search).get("paymentCancelled") === "1";
     const [addressUserId, setaddressUserId] = useState("");
 
     const [priceShip, setpriceShip] = useState(0);
@@ -521,7 +518,6 @@ function OrderHomePage(props) {
                 </div>
                 <div className="wrap-payment">
                     <div className="content-top">
-                        {paymentCancelled && <p role="status">Bạn đã hủy thanh toán PayPal. Đơn hàng chưa được xác nhận.</p>}
                         <div className="payment-options" role="group" aria-labelledby="payment-method-title">
                             <span id="payment-method-title">Phương thức thanh toán</span>
                             <button type="button" aria-pressed={paymentMethod === "cod"}

@@ -5,12 +5,12 @@ import * as operations from '../../../services/paymentOperationsService';
 
 jest.mock('react-router-dom', () => ({ Link: ({ children, to }) => <a href={to}>{children}</a> }), { virtual: true });
 jest.mock('../../../services/paymentOperationsService', () => ({ getPaymentReconciliation: jest.fn(), reconcilePayment: jest.fn(), getPaymentRefunds: jest.fn(), retryPaymentRefund: jest.fn(), refundPaymentSession: jest.fn() }));
-const session = { id: 'session-12', provider: 'paypal', status: 'PENDING', totalPrice: 240000, providerAmount: '10.00', currency: 'USD', orderId: null };
-const refund = { id: 'refund-12', provider: 'paypal', status: 'PENDING', amountVnd: 240000, providerAmount: '10.00', currency: 'USD', orderId: 12 };
+const session = { id: 'session-12', provider: 'zalopay', status: 'PENDING', totalPrice: 240000, providerAmount: '240000', currency: 'VND', orderId: null };
+const refund = { id: 'refund-12', provider: 'zalopay', status: 'PENDING', amountVnd: 240000, providerAmount: '240000', currency: 'VND', orderId: 12 };
 const result = data => ({ errCode: 0, data, count: data.length });
 beforeEach(() => {
     jest.clearAllMocks();
-    operations.getPaymentReconciliation.mockResolvedValue({ ...result([session]), readiness: { paypal: { configured: false, mode: 'sandbox', webhookConfigured: false }, vnpay: { configured: false, mode: 'sandbox', ipnUrlConfigured: false } } });
+    operations.getPaymentReconciliation.mockResolvedValue({ ...result([session]), readiness: { vnpay: { configured: false, mode: 'sandbox', ipnUrlConfigured: false }, zalopay: { configured: false, mode: 'sandbox', callbackConfigured: false } } });
     operations.getPaymentRefunds.mockResolvedValue(result([refund]));
     operations.reconcilePayment.mockResolvedValue({ errCode: 0, status: 'PENDING' });
     operations.retryPaymentRefund.mockResolvedValue({ errCode: 0, status: 'PENDING' });
@@ -20,10 +20,10 @@ beforeEach(() => {
 test('configuration and persisted transactions are shown without implying merchant readiness', async () => {
     render(<PaymentReconciliation />);
     expect(await screen.findByRole('article', { name: 'Giao dịch session-12' })).toHaveTextContent('240.000');
-    expect(screen.getByRole('article', { name: 'Giao dịch session-12' })).toHaveTextContent('Cổng: 10.00 USD');
+    expect(screen.getByRole('article', { name: 'Giao dịch session-12' })).toHaveTextContent('Cổng: 240000 VND');
     expect(screen.getAllByText(/Chưa có khóa merchant/)).toHaveLength(2);
-    expect(screen.getByText(/Chưa cấu hình webhook/)).toBeInTheDocument();
     expect(screen.getByText(/Chưa cấu hình địa chỉ IPN/)).toBeInTheDocument();
+    expect(screen.getByText(/Kiểm tra địa chỉ callback/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hoàn tiền phiên chưa tạo đơn' })).not.toBeInTheDocument();
     expect(operations.getPaymentReconciliation).toHaveBeenCalledWith({ limit: 50, offset: 0 });
 });
@@ -96,7 +96,7 @@ test('filters both transactions and refunds by ZaloPay on the server', async () 
 
 test('seeded demo sessions and their refunds are labelled as simulations and never offer gateway mutations', async () => {
     operations.getPaymentReconciliation.mockResolvedValue(result([
-        { ...session, id: 'demo-completed', status: 'COMPLETED', providerPaymentId: 'DEMO-paypal-2' },
+        { ...session, id: 'demo-completed', status: 'COMPLETED', providerPaymentId: 'DEMO-zalopay-2' },
         { ...session, id: 'demo-review', status: 'REVIEW_REQUIRED', providerPaymentId: 'DEMO-vnpay-5', paidAt: '2026-10-12T04:00:00Z' },
     ]));
     operations.getPaymentRefunds.mockResolvedValue(result([

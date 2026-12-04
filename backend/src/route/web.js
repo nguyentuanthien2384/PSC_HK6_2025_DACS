@@ -59,7 +59,6 @@ let initwebRoutes = (app) => {
     router.post('/api/shipping/return/receive', middlewareControllers.verifyTokenAdmin, orderController.receiveUndeliveredReturn);
     router.get('/api/payment-methods', paymentController.getPaymentMethods);
     router.get('/api/payments/vnpay/ipn', paymentController.vnpayIpn);
-    router.post('/api/payments/paypal/webhook', paymentController.paypalWebhook);
     router.post('/api/payments/zalopay/callback', paymentController.zalopayCallback);
     router.get('/api/payments/reconciliation', middlewareControllers.verifyTokenAdmin, paymentController.getReconciliation);
     router.post('/api/payments/reconcile', middlewareControllers.verifyTokenAdmin, paymentController.reconcileSession);
@@ -138,8 +137,6 @@ let initwebRoutes = (app) => {
     router.get('/api/get-detail-order', middlewareControllers.verifyTokenUser, orderController.getDetailOrderById)
     router.put('/api/update-status-order', middlewareControllers.verifyTokenUser, orderController.updateStatusOrder)
     router.get('/api/get-all-order-by-user', middlewareControllers.verifyTokenUser, orderController.getAllOrdersByUser)
-    router.post('/api/payment-order', middlewareControllers.verifyTokenUser, orderController.paymentOrder)
-    router.post('/api/payment-order-success', middlewareControllers.verifyTokenUser, orderController.paymentOrderSuccess)
     router.post('/api/payment-order-vnpay-success', middlewareControllers.verifyTokenUser, orderController.paymentOrderVnpaySuccess)
     router.post('/api/payment-order-zalopay', middlewareControllers.verifyTokenUser, orderController.paymentOrderZalopay)
     router.post('/api/payment-success-zalopay', middlewareControllers.verifyTokenUser, orderController.paymentOrderZalopaySuccess)

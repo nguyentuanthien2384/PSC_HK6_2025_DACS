@@ -1,6 +1,6 @@
 import JWT from 'jsonwebtoken';
 import { createHash } from 'crypto';
-require('dotenv').config();
+require('../config/env');
 
 const TOKEN_ISSUER = 'dacs-ecommerce';
 

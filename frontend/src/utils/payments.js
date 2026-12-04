@@ -1,5 +1,5 @@
 /* global BigInt */
-export const paymentProviderLabels = { paypal: 'PayPal', vnpay: 'VNPay', zalopay: 'ZaloPay' };
+export const paymentProviderLabels = { vnpay: 'VNPay', zalopay: 'ZaloPay' };
 
 const zaloPayCheckoutKey = (userId) => `zalopay-checkout:${userId}`;
 

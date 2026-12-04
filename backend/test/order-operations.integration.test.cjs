@@ -18,7 +18,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     process.env.DELIVERY_MAX_ATTEMPTS = '3';
     // These tests exercise real persistence and HTTP, with no remote money or
     // shipment requests. A missing merchant must keep online refunds pending.
-    for (const name of ['VNP_TMNCODE', 'VNP_HASHSECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'EMAIL_APP', 'EMAIL_APP_PASSWORD']) process.env[name] = '';
+    for (const name of ['VNP_TMNCODE', 'VNP_HASHSECRET', 'ZALOPAY_APP_ID', 'ZALOPAY_KEY1', 'ZALOPAY_KEY2', 'EMAIL_APP', 'EMAIL_APP_PASSWORD']) process.env[name] = '';
     require('@babel/register')({ cache: false });
     const db = require('../src/models');
     const { createApp } = require('../src/app');

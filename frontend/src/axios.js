@@ -1,8 +1,10 @@
-﻿import axios from "axios";
+import axios from "axios";
 import { clearAuth, getToken } from "./utils/token";
 import { resolveMediaImages } from './utils/media';
 
-export const API_BASE_URL = (process.env.REACT_APP_BACKEND_URL || "http://localhost:6969").replace(/\/$/, "");
+export const API_BASE_URL = process.env.REACT_APP_SAME_ORIGIN === "true"
+  ? window.location.origin
+  : (process.env.REACT_APP_BACKEND_URL || "http://localhost:6969").replace(/\/$/, "");
 
 const instance = axios.create({ baseURL: API_BASE_URL, timeout: 20000 });
 

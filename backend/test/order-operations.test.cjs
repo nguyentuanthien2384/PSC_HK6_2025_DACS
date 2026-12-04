@@ -179,16 +179,16 @@ test('COD manual refund requires proof and reference, is labelled manual, and ca
 });
 
 test('online returns reject manual payout, retain pending when provider missing, and complete only on verified refund', async () => {
-    let providerResult = { errCode: 3, status: 'NOT_CONFIGURED', provider: 'paypal' }, calls = [];
+    let providerResult = { errCode: 3, status: 'NOT_CONFIGURED', provider: 'vnpay' }, calls = [];
     const gateway = { async requestRefund(payload) { calls.push(payload); return providerResult; } };
     const f = fixture({ isPaymentOnlien: 1 }, { paymentGateway: gateway }); await received(f);
     assert.notEqual((await f.service.confirmManualRefund({ orderId: 10, paymentReference: 'BANK123', paymentProof: picture }, admin)).errCode, 0);
     assert.equal((await f.service.refundOnlineReturn({ orderId: 10 }, buyer)).errCode, 403);
     assert.equal((await f.service.refundOnlineReturn({ orderId: 10 }, admin)).data.status, 'REFUND_PENDING');
     assert.equal(f.state().requests[0].refundedAt, undefined); assert.equal(f.state().requests[0].refundProviderStatus, 'NOT_CONFIGURED');
-    providerResult = { errCode: 0, status: 'COMPLETED', refundId: 7, providerRefundId: 'PAYPAL-REFUND', provider: 'paypal' };
+    providerResult = { errCode: 0, status: 'COMPLETED', refundId: 7, providerRefundId: 'VNPAY-REFUND', provider: 'vnpay' };
     const result = await f.service.refundOnlineReturn({ orderId: 10 }, admin);
-    assert.equal(result.data.status, 'REFUNDED'); assert.equal(result.data.refundReference, 'PAYPAL-REFUND');
+    assert.equal(result.data.status, 'REFUNDED'); assert.equal(result.data.refundReference, 'VNPAY-REFUND');
     assert.equal(calls[0].refundKey, calls[1].refundKey); assert.equal(calls[0].amountVnd, 220000);
     await f.service.refundOnlineReturn({ orderId: 10 }, admin); assert.equal(calls.length, 2);
 });

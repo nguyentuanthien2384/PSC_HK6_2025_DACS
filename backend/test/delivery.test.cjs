@@ -293,10 +293,10 @@ test('order APIs expose available queue, authenticated history summary and ratin
         assert.ok(options.attributes.includes('status'));
         assert.equal(options.attributes.includes('checkoutData'), false);
         assert.equal(options.attributes.includes('gatewayOutcome'), false);
-        return options.where.orderId[Op.in].map(orderId => ({ id: 'demo-session', orderId, provider: 'paypal', status: 'COMPLETED', totalPrice: 100, providerPaymentId: 'DEMO-paypal-1' }));
+        return options.where.orderId[Op.in].map(orderId => ({ id: 'demo-session', orderId, provider: 'vnpay', status: 'COMPLETED', totalPrice: 100, providerPaymentId: 'DEMO-vnpay-1' }));
     } };
     f.state().orders.push({ id: 3, addressUserId: 2, statusId: 'S3', shipperId: null, totalPrice: 100 });
-    const service = loadSource('services/orderService.js', { '../models/index': f.db, '../utils/constants': { EXCHANGE_RATES: { USD: 25000 } } });
+    const service = loadSource('services/orderService.js', { '../models/index': f.db });
     assert.equal((await service.getAvailableOrdersForShipper({}, buyer)).errCode, 403);
     const available = await service.getAvailableOrdersForShipper({}, courier);
     assert.deepEqual(available.data.map(order => order.id), [1]);

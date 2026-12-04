@@ -125,11 +125,11 @@ async function seedDemoActivity({ now = new Date(), password = process.env.SEED_
           createdAt: new Date(order.deliveredAt.getTime() + 300000), updatedAt: new Date(order.deliveredAt.getTime() + 300000),
         });
         if (order.isPaymentOnlien === 1) {
-          const provider = Math.floor(key / 4) % 2 ? 'vnpay' : 'paypal';
+          const provider = Math.floor(key / 4) % 2 ? 'vnpay' : 'zalopay';
           payments.push({ id: crypto.randomUUID(), userId: customerId, provider,
             providerPaymentId: `DEMO-V2-${provider}-${order.id}`, orderId: order.id, status: 'COMPLETED', totalPrice: order.totalPrice,
-            providerAmount: provider === 'vnpay' ? String(Number(order.totalPrice) * 100) : (Number(order.totalPrice) / (Number(process.env.USD_EXCHANGE_RATE) || 24300)).toFixed(2),
-            currency: provider === 'vnpay' ? 'VND' : 'USD', gatewayApiVersion: provider === 'paypal' ? 'v2' : 'v1',
+            providerAmount: provider === 'vnpay' ? String(Number(order.totalPrice) * 100) : String(Number(order.totalPrice)),
+            currency: 'VND', gatewayApiVersion: provider === 'zalopay' ? 'v2' : 'v1',
             checkoutData: JSON.stringify({ userId: customerId, addressUserId: order.addressUserId, typeShipId: order.typeShipId,
               voucherId: null, note: order.note, lines, subtotal: order.subtotal, shippingFee: order.shippingFee,
               discountAmount: 0, totalPrice: order.totalPrice }),

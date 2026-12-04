@@ -22,7 +22,6 @@ const parse = value => { try { return JSON.parse(value || '{}'); } catch (_) { r
 const admin = actor => actor && ['R1', 'R4'].includes(actor.roleId);
 const isDemoSession = session => typeof session?.providerPaymentId === 'string' && session.providerPaymentId.startsWith('DEMO-');
 const uuid = value => typeof value === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[1-5][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(value);
-const providerId = value => typeof value === 'string' && /^[a-z\d-]{1,100}$/i.test(value);
 const minorUnits = (value, currency) => currency === 'VND' ? BigInt(String(value)) : BigInt(String(value).split('.')[0]) * 100n + BigInt((String(value).split('.')[1] || '').padEnd(2, '0'));
 function sameAmount(left, right, currency) {
     const pattern = currency === 'VND' ? /^\d+$/ : /^\d+(?:\.\d{1,2})?$/;
@@ -40,14 +39,10 @@ function createPaymentGatewayService(db, dependencies = {}) {
     const options = tx => tx ? { transaction: tx } : {};
     const vnp = vnpayConfig(env);
     const vnpConfigured = () => vnp.configured;
-    const paypalConfigured = () => !!env.PAYPAL_CLIENT_ID && !!env.PAYPAL_CLIENT_SECRET;
     const paymentMethods = () => ({
-        paypal: paypalConfigured(),
         vnpay: vnpConfigured(),
         zalopay: zalopay.isConfigured()
     });
-    const paypalBase = () => env.PAYPAL_MODE === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
-    let tokenCache;
     async function jsonRequest(url, init) {
         const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(20000) });
         const body = await response.json();
@@ -57,22 +52,6 @@ function createPaymentGatewayService(db, dependencies = {}) {
             throw error;
         }
         return body;
-    }
-    async function paypalRequest(path, { method = 'GET', body, requestId } = {}) {
-        if (!paypalConfigured()) fail('PayPal chưa được cấu hình tài khoản sandbox.', 3);
-        if (!tokenCache || tokenCache.expiresAt <= now().getTime()) {
-            const token = await jsonRequest(`${paypalBase()}/v1/oauth2/token`, {
-                method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'grant_type=client_credentials'
-            });
-            if (!token.access_token) fail('PayPal chưa cấp token truy cập hợp lệ.', 3);
-            if (!Number.isFinite(Number(token.expires_in || 300)) || Number(token.expires_in || 300) <= 0) fail('PayPal trả thời hạn token không hợp lệ.', 3);
-            tokenCache = { value: token.access_token, expiresAt: now().getTime() + Math.max(0, Number(token.expires_in || 300) - 60) * 1000 };
-        }
-        return jsonRequest(`${paypalBase()}${path}`, { method,
-            headers: { Authorization: `Bearer ${tokenCache.value}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(requestId ? { 'PayPal-Request-Id': requestId } : {}) },
-            ...(body !== undefined ? { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) } : {})
-        });
     }
     async function vnpRequest(data, command) {
         if (!vnpConfigured()) fail('VNPay chưa được cấu hình tài khoản sandbox.', 3);
@@ -102,29 +81,6 @@ function createPaymentGatewayService(db, dependencies = {}) {
         if (response.vnp_ResponseCode !== '00') return { responseCode: response.vnp_ResponseCode };
         if (response.vnp_TransactionType !== '01') fail('VNPay trả dữ liệu không phải giao dịch thanh toán, cần đối soát thủ công.', 3);
         return { evidence: vnpEvidence(response, 'querydr') };
-    }
-    function paypalEvidence(payment, session, source, eventId) {
-        if (session.gatewayApiVersion === 'v2') {
-            if (!payment || payment.id !== session.providerPaymentId || !Array.isArray(payment.purchase_units) || payment.purchase_units.length !== 1) fail('PayPal không khớp phiên thanh toán.', 3);
-            const unit = payment.purchase_units[0];
-            if (unit.custom_id !== session.id || !unit.amount || unit.amount.currency_code !== session.currency || !sameAmount(unit.amount.value, session.providerAmount, session.currency)) fail('PayPal không khớp số tiền và loại tiền đã đặt.', 3);
-            const captures = unit.payments && unit.payments.captures;
-            if (payment.status !== 'COMPLETED' || !Array.isArray(captures) || captures.length !== 1) fail('PayPal chưa xác nhận thu tiền hoàn tất.', 3);
-            const capture = captures[0];
-            if (!providerId(capture.id) || capture.status !== 'COMPLETED' || !capture.amount || capture.amount.currency_code !== session.currency || !sameAmount(capture.amount.value, session.providerAmount, session.currency)) fail('PayPal chưa xác nhận đúng số tiền đã thu.', 3);
-            return { paid: true, transactionId: payment.id, saleId: capture.id, amount: capture.amount.value, currency: capture.amount.currency_code,
-                source, eventId, apiVersion: 'v2', verifiedAt: now().toISOString() };
-        }
-        const transactions = payment.transactions;
-        if (payment.id !== session.providerPaymentId || !Array.isArray(transactions) || transactions.length !== 1) fail('PayPal không khớp phiên thanh toán.', 3);
-        const transaction = transactions[0];
-        if (transaction.custom !== session.id || !transaction.amount || transaction.amount.currency !== session.currency || !sameAmount(transaction.amount.total, session.providerAmount, session.currency)) fail('PayPal không khớp số tiền và loại tiền đã đặt.', 3);
-        const sales = (transaction.related_resources || []).map(resource => resource.sale).filter(Boolean);
-        // A payer approval alone does not establish settled funds.
-        const sale = sales.find(row => row.state === 'completed');
-        if (payment.state !== 'approved' || !sale || !sale.id || !sale.amount || sale.amount.currency !== session.currency || !sameAmount(sale.amount.total, session.providerAmount, session.currency)) fail('PayPal chưa xác nhận giao dịch bán hàng hoàn tất.', 3);
-        return { paid: true, transactionId: payment.id, saleId: sale.id, amount: sale.amount.total, currency: sale.amount.currency,
-            source, eventId, verifiedAt: now().toISOString() };
     }
 
     async function finalizeVerified(sessionId, provider, evidence, ownerId) {
@@ -299,121 +255,6 @@ function createPaymentGatewayService(db, dependencies = {}) {
             return result.duplicate ? { RspCode: '02', Message: 'Order already confirmed' } : { RspCode: '00', Message: 'Confirm Success' };
         } catch (_) { return { RspCode: '99', Message: 'Unknown error' }; }
     }
-    async function createPaypalPayment(session, returnUrl, cancelUrl) {
-        const payment = await paypalRequest('/v2/checkout/orders', { method: 'POST', requestId: session.id, body: {
-            intent: 'CAPTURE', purchase_units: [{ reference_id: session.id, custom_id: session.id, description: 'Thanh toan don hang',
-                amount: { currency_code: session.currency, value: session.providerAmount } }],
-            payment_source: { paypal: { experience_context: { return_url: returnUrl, cancel_url: cancelUrl, user_action: 'PAY_NOW' } } }
-        } });
-        const approval = payment.links && payment.links.find(link => ['payer-action', 'approve'].includes(link.rel));
-        if (!providerId(payment.id) || !approval || typeof approval.href !== 'string') fail('PayPal chưa trả địa chỉ phê duyệt hợp lệ.', 3);
-        const url = new URL(approval.href);
-        if (url.protocol !== 'https:' || !['www.paypal.com', 'www.sandbox.paypal.com', 'paypal.com', 'sandbox.paypal.com'].includes(url.hostname)) fail('Địa chỉ thanh toán PayPal không hợp lệ.', 3);
-        return { id: payment.id, approvalUrl: approval.href };
-    }
-    const completePaypal = data => resultOf(async () => {
-        const paymentId = data.paymentId || data.token;
-        if (!uuid(data.checkoutToken) || !positiveInteger(data.userId) || !providerId(paymentId)) fail('Thiếu phiên xác nhận PayPal hợp lệ.');
-        const session = await db.PaymentSession.findOne({ where: { id: data.checkoutToken, userId: data.userId, provider: 'paypal' }, raw: true });
-        if (!session || session.providerPaymentId !== paymentId) fail('PayPal không khớp phiên thanh toán.', 403);
-        if (isDemoSession(session)) fail('Giao dịch dữ liệu mẫu không thể xác nhận với cổng thanh toán.', 2);
-        if (session.gatewayApiVersion === 'v2') {
-            let payment = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(paymentId)}`);
-            if (payment.status !== 'COMPLETED') {
-                const unit = payment.purchase_units && payment.purchase_units[0];
-                if (payment.id !== paymentId || !Array.isArray(payment.purchase_units) || payment.purchase_units.length !== 1 || !unit || unit.custom_id !== session.id || !unit.amount || unit.amount.currency_code !== session.currency || !sameAmount(unit.amount.value, session.providerAmount, session.currency)) fail('PayPal không khớp phiên và giá trị thanh toán.', 3);
-                if (payment.status !== 'APPROVED') fail('Khách hàng chưa phê duyệt thanh toán PayPal.', 2);
-                if (session.status !== 'PENDING' || new Date(session.expiresAt).getTime() <= now().getTime()) fail('Phiên thanh toán đã hết hạn. Vui lòng đặt lại đơn; hệ thống chưa thu tiền.', 2);
-                // Capture uses another key than create, and retries always use this same key.
-                const requestId = crypto.createHash('sha256').update(`capture:${session.id}`).digest('hex').slice(0, 36);
-                try { payment = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(paymentId)}/capture`, { method: 'POST', requestId, body: {} }); }
-                catch (error) {
-                    // An ambiguous HTTP result can already have captured funds. Read authoritative state.
-                    payment = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(paymentId)}`);
-                    if (payment.status !== 'COMPLETED') throw error;
-                }
-            }
-            return finalizeVerified(session.id, 'paypal', paypalEvidence(payment, session, 'browser-return'), data.userId);
-        }
-        if (!providerId(data.PayerID)) fail('Thiếu mã người thanh toán PayPal hợp lệ.');
-        let payment = await paypalRequest(`/v1/payments/payment/${encodeURIComponent(session.providerPaymentId)}`);
-        if (payment.state !== 'approved') {
-            const unit = payment.transactions && payment.transactions[0];
-            if (payment.id !== paymentId || !Array.isArray(payment.transactions) || payment.transactions.length !== 1 || !unit || unit.custom !== session.id || !unit.amount || unit.amount.currency !== session.currency || !sameAmount(unit.amount.total, session.providerAmount, session.currency)) fail('PayPal không khớp phiên và giá trị thanh toán.', 3);
-            if (session.status !== 'PENDING' || new Date(session.expiresAt).getTime() <= now().getTime()) fail('Phiên thanh toán đã hết hạn. Hệ thống chưa thu tiền.', 2);
-            payment = await paypalRequest(`/v1/payments/payment/${encodeURIComponent(session.providerPaymentId)}/execute`, { method: 'POST', requestId: session.id, body: { payer_id: data.PayerID } });
-        }
-        return finalizeVerified(session.id, 'paypal', paypalEvidence(payment, session, 'browser-return'), data.userId);
-    });
-
-    async function paypalWebhook(headers, event, rawEvent) {
-        if (!env.PAYPAL_WEBHOOK_ID) fail('Chưa cấu hình PAYPAL_WEBHOOK_ID để xác thực thông báo.', 3);
-        const signature = { webhook_id: env.PAYPAL_WEBHOOK_ID };
-        for (const [key, header] of Object.entries({ auth_algo: 'paypal-auth-algo', cert_url: 'paypal-cert-url', transmission_id: 'paypal-transmission-id', transmission_sig: 'paypal-transmission-sig', transmission_time: 'paypal-transmission-time' })) {
-            const value = headers[header];
-            if (typeof value !== 'string' || !value || value.length > 1000) fail('Thiếu chữ ký thông báo PayPal.', 403);
-            signature[key] = value;
-        }
-        if (!event || !providerId(event.id) || !event.resource || !providerId(event.resource.id)) fail('Thông báo PayPal không hợp lệ.', 403);
-        let cert;
-        try { cert = new URL(signature.cert_url); } catch (_) { fail('Địa chỉ chứng chỉ PayPal không hợp lệ.', 403); }
-        if (cert.protocol !== 'https:' || !['api.paypal.com', 'api-m.paypal.com', 'api.sandbox.paypal.com', 'api-m.sandbox.paypal.com'].includes(cert.hostname) || !cert.pathname.startsWith('/v1/notifications/certs/')) fail('Địa chỉ chứng chỉ PayPal không hợp lệ.', 403);
-        // PayPal hashes the original webhook payload, including formatting and UTF-8 bytes.
-        const body = rawEvent ? Buffer.concat([
-            Buffer.from(`{"webhook_event":`),
-            rawEvent,
-            Buffer.from(`,${JSON.stringify(signature).slice(1)}`),
-        ]) : { ...signature, webhook_event: event };
-        const verification = await paypalRequest('/v1/notifications/verify-webhook-signature', { method: 'POST', body });
-        if (verification.verification_status !== 'SUCCESS') fail('Chữ ký thông báo PayPal không hợp lệ.', 403);
-        if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
-            const capture = await paypalRequest(`/v2/payments/captures/${encodeURIComponent(event.resource.id)}`);
-            const orderId = capture.supplementary_data && capture.supplementary_data.related_ids && capture.supplementary_data.related_ids.order_id;
-            if (capture.id !== event.resource.id || capture.status !== 'COMPLETED' || !providerId(orderId)) fail('PayPal chưa xác nhận giao dịch thu tiền hoàn tất.', 3);
-            const session = await db.PaymentSession.findOne({ where: { provider: 'paypal', providerPaymentId: orderId, gatewayApiVersion: 'v2' }, raw: true });
-            if (!session) fail('Không tìm thấy phiên thanh toán PayPal.', 2);
-            const payment = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderId)}`);
-            const evidence = paypalEvidence(payment, session, 'webhook', event.id);
-            if (evidence.saleId !== capture.id || !capture.amount || capture.amount.currency_code !== session.currency || !sameAmount(capture.amount.value, session.providerAmount, session.currency)) fail('Thông báo PayPal không khớp giao dịch đã thu.', 3);
-            return finalizeVerified(session.id, 'paypal', evidence);
-        }
-        if (event.event_type === 'PAYMENT.SALE.COMPLETED') {
-            const sale = await paypalRequest(`/v1/payments/sale/${encodeURIComponent(event.resource.id)}`);
-            if (!sale.parent_payment || sale.state !== 'completed' || sale.id !== event.resource.id) fail('PayPal chưa xác nhận giao dịch hoàn tất.', 3);
-            const session = await db.PaymentSession.findOne({ where: { provider: 'paypal', providerPaymentId: sale.parent_payment }, raw: true });
-            if (!session) fail('Không tìm thấy phiên thanh toán PayPal.', 2);
-            const payment = await paypalRequest(`/v1/payments/payment/${encodeURIComponent(sale.parent_payment)}`);
-            const evidence = paypalEvidence(payment, session, 'webhook', event.id);
-            if (evidence.saleId !== sale.id) fail('Thông báo PayPal không khớp giao dịch của đơn hàng.', 3);
-            return finalizeVerified(session.id, 'paypal', evidence);
-        }
-        if (['PAYMENT.SALE.REFUNDED', 'PAYMENT.CAPTURE.REFUNDED'].includes(event.event_type)) {
-            const refund = await db.PaymentRefund.findOne({ where: { provider: 'paypal', providerRefundId: event.resource.id }, raw: true });
-            if (refund) return retryRefund(refund.id);
-            if (event.event_type === 'PAYMENT.CAPTURE.REFUNDED') {
-                const result = await paypalRequest(`/v2/payments/refunds/${encodeURIComponent(event.resource.id)}`);
-                if (result.id !== event.resource.id) fail('Thông báo hoàn tiền PayPal không khớp giao dịch.', 3);
-                const registered = uuid(result.custom_id) ? await db.PaymentRefund.findOne({ where: { id: result.custom_id, provider: 'paypal' }, raw: true }) : null;
-                if (registered) {
-                    const session = await db.PaymentSession.findOne({ where: { id: registered.sessionId }, raw: true });
-                    return settlePaypalRefund(registered, session.gatewaySaleId, result, 'v2');
-                }
-                const captureId = refundCaptureId(result);
-                if (captureId) await db.PaymentSession.update({ status: 'REVIEW_REQUIRED', reviewReason: 'PayPal xác nhận hoàn tiền ngoài hệ thống. Cần đối soát với đơn hàng.' }, { where: { provider: 'paypal', gatewaySaleId: captureId } });
-                return { errCode: 0, ignored: true };
-            }
-            // A provider-dashboard refund needs staff review rather than assuming fulfillment state.
-            const saleId = event.resource.sale_id;
-            if (saleId) await db.PaymentSession.update({ status: 'REVIEW_REQUIRED', reviewReason: 'Nhận thông báo hoàn tiền ngoài hệ thống. Cần đối soát với PayPal.' }, { where: { provider: 'paypal', gatewaySaleId: saleId } });
-        }
-        if (['PAYMENT.CAPTURE.REVERSED', 'PAYMENT.SALE.REVERSED'].includes(event.event_type)) {
-            const version = event.event_type.startsWith('PAYMENT.CAPTURE.') ? 'v2' : 'v1';
-            const capture = await paypalRequest(version === 'v2' ? `/v2/payments/captures/${encodeURIComponent(event.resource.id)}` : `/v1/payments/sale/${encodeURIComponent(event.resource.id)}`);
-            if (capture.id !== event.resource.id) fail('Thông báo đảo giao dịch không khớp.', 3);
-            await db.PaymentSession.update({ status: 'REVIEW_REQUIRED', reviewReason: 'PayPal thông báo đảo giao dịch. Cửa hàng cần đối soát khoản tiền đã thu.' }, { where: { provider: 'paypal', gatewaySaleId: capture.id, status: { [Op.ne]: 'REFUNDED' } } });
-        }
-        return { errCode: 0, ignored: true };
-    }
 
     const reconcileSession = (sessionId, actor) => resultOf(async () => {
         if (!admin(actor)) fail('Bạn không có quyền đối soát thanh toán.', 403);
@@ -439,10 +280,7 @@ function createPaymentGatewayService(db, dependencies = {}) {
                 if (!evidence) return { errCode: 2, status: session.status, errMessage: `VNPay chưa có kết quả giao dịch (${responseCode}).` };
                 return finalizeVerified(session.id, 'vnpay', evidence);
             }
-            if (session.provider === 'paypal' && session.providerPaymentId) {
-                const payment = await paypalRequest(session.gatewayApiVersion === 'v2' ? `/v2/checkout/orders/${encodeURIComponent(session.providerPaymentId)}` : `/v1/payments/payment/${encodeURIComponent(session.providerPaymentId)}`);
-                return finalizeVerified(session.id, 'paypal', paypalEvidence(payment, session, 'reconciliation'));
-            }
+            if (!['vnpay', 'zalopay'].includes(session.provider)) fail('Cổng thanh toán không còn được hỗ trợ.', 3);
             fail('Chưa có mã giao dịch để đối soát với cổng thanh toán.', 3);
         } catch (error) {
             await db.PaymentSession.update({ lastError: error instanceof CommerceError ? error.message.slice(0, 1000) : 'Không thể kết nối cổng thanh toán. Vui lòng thử đối soát lại.' }, { where: { id: session.id } });
@@ -458,7 +296,6 @@ function createPaymentGatewayService(db, dependencies = {}) {
         const result = await db.PaymentSession.findAndCountAll({ where, attributes: { exclude: ['checkoutData'] }, order: [['createdAt', 'DESC']], limit: Math.min(100, Math.max(1, Number(query.limit) || 25)), offset: Math.max(0, Number(query.offset) || 0), raw: true });
         return { errCode: 0, data: result.rows.map(row => ({ ...row, isDemo: isDemoSession(row), gatewayOutcome: parse(row.gatewayOutcome) })), count: result.count,
             readiness: {
-                paypal: { configured: paypalConfigured(), webhookConfigured: !!env.PAYPAL_WEBHOOK_ID, mode: env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox' },
                 vnpay: { configured: vnpConfigured(), mode: !vnp.paymentUrl.includes('sandbox') ? 'live' : 'sandbox', ipnUrlConfigured: !!env.VNP_IPN_URL },
                 zalopay: { configured: zalopay.isConfigured(), mode: env.ZALOPAY_MODE === 'live' ? 'live' : 'sandbox', callbackConfigured: !!env.ZALOPAY_CALLBACK_URL }
             } };
@@ -548,28 +385,6 @@ function createPaymentGatewayService(db, dependencies = {}) {
         }
         return refundResult(refund);
     }
-    function refundCaptureId(result) {
-        const link = Array.isArray(result.links) && result.links.find(row => row.rel === 'up');
-        if (!link || typeof link.href !== 'string') return null;
-        try {
-            const url = new URL(link.href);
-            if (url.protocol !== 'https:' || !['api.paypal.com', 'api-m.paypal.com', 'api.sandbox.paypal.com', 'api-m.sandbox.paypal.com'].includes(url.hostname)) return null;
-            const match = /^\/v2\/payments\/captures\/([a-z\d-]+)$/i.exec(url.pathname);
-            return match && match[1];
-        } catch (_) { return null; }
-    }
-    async function settlePaypalRefund(refund, saleId, result, version) {
-        const v2 = version === 'v2';
-        const relatedId = v2 ? refundCaptureId(result) : result.sale_id;
-        const amount = result.amount && (v2 ? result.amount.value : result.amount.total);
-        const currency = result.amount && (v2 ? result.amount.currency_code : result.amount.currency);
-        if (!providerId(result.id) || (refund.providerRefundId && result.id !== refund.providerRefundId) || (v2 ? relatedId !== saleId && result.custom_id !== refund.id : relatedId !== saleId) ||
-            (relatedId && relatedId !== saleId) || currency !== refund.currency || !sameAmount(amount, refund.providerAmount, refund.currency)) fail('PayPal trả kết quả hoàn tiền không khớp giao dịch.', 3);
-        const state = v2 ? result.status : String(result.state || '').toUpperCase();
-        if (!['COMPLETED', 'PENDING', 'FAILED', 'CANCELLED'].includes(state)) fail('PayPal chưa trả trạng thái hoàn tiền hợp lệ.', 3);
-        return updateRefund(refund.id, { status: state === 'COMPLETED' ? 'COMPLETED' : (['FAILED', 'CANCELLED'].includes(state) ? 'FAILED' : 'PENDING'), providerRefundId: result.id,
-            gatewayOutcome: JSON.stringify({ state, saleId, amount: result.amount, verifiedAt: now().toISOString() }), lastError: null, ...(state === 'COMPLETED' ? { completedAt: now() } : {}) });
-    }
     async function processZalopayRefund(session, refund) {
         if (!zalopay.isConfigured()) return updateRefund(refund.id, { status: 'NOT_CONFIGURED', lastError: 'ZaloPay chưa có thông tin merchant.' });
         const stored = parse(refund.requestData);
@@ -606,27 +421,7 @@ function createPaymentGatewayService(db, dependencies = {}) {
         const session = await db.PaymentSession.findOne({ where: { id: refund.sessionId }, raw: true });
         try {
             if (refund.provider === 'zalopay') return await processZalopayRefund(session, refund);
-            if (refund.provider === 'paypal') {
-                if (!paypalConfigured()) return updateRefund(refund.id, { status: 'NOT_CONFIGURED', lastError: 'PayPal chưa có thông tin tài khoản sandbox.' });
-                let saleId = session.gatewaySaleId;
-                if (!saleId) {
-                    const payment = await paypalRequest(session.gatewayApiVersion === 'v2' ? `/v2/checkout/orders/${encodeURIComponent(session.providerPaymentId)}` : `/v1/payments/payment/${encodeURIComponent(session.providerPaymentId)}`);
-                    saleId = paypalEvidence(payment, session, 'refund-lookup').saleId;
-                    await db.PaymentSession.update({ gatewaySaleId: saleId }, { where: { id: session.id } });
-                }
-                const v2 = session.gatewayApiVersion === 'v2';
-                let result;
-                if (refund.providerRefundId) result = await paypalRequest(v2 ? `/v2/payments/refunds/${encodeURIComponent(refund.providerRefundId)}` : `/v1/payments/refund/${encodeURIComponent(refund.providerRefundId)}`);
-                else {
-                    // Default PayPal idempotency retention can be only six hours. A shorter
-                    // window avoids submitting an unknown refund as a new transaction later.
-                    if (Number(refund.attempts || 0) > 0 && now().getTime() - new Date(refund.createdAt).getTime() > 5 * 60 * 60 * 1000) return updateRefund(refund.id, { status: 'REVIEW_REQUIRED', lastError: 'Đã hết khoảng thời gian thử lại an toàn. Cần đối soát PayPal trước khi gửi thêm yêu cầu.' });
-                    await db.PaymentRefund.update({ attempts: Number(refund.attempts || 0) + 1 }, { where: { id: refund.id } });
-                    result = await paypalRequest(v2 ? `/v2/payments/captures/${encodeURIComponent(saleId)}/refund` : `/v1/payments/sale/${encodeURIComponent(saleId)}/refund`, { method: 'POST', requestId: refund.requestId,
-                        body: v2 ? { custom_id: refund.id, amount: { value: refund.providerAmount, currency_code: refund.currency } } : { amount: { total: refund.providerAmount, currency: refund.currency } } });
-                }
-                return await settlePaypalRefund(refund, saleId, result, v2 ? 'v2' : 'v1');
-            }
+            if (refund.provider !== 'vnpay') return updateRefund(refund.id, { status: 'REVIEW_REQUIRED', lastError: 'Cổng thanh toán của yêu cầu hoàn tiền không được hỗ trợ.' });
             if (!vnpConfigured()) return updateRefund(refund.id, { status: 'NOT_CONFIGURED', lastError: 'VNPay chưa có thông tin tài khoản sandbox.' });
             let response;
             if (Number(refund.attempts || 0) > 0) {
@@ -685,9 +480,9 @@ function createPaymentGatewayService(db, dependencies = {}) {
             return { sessions: sessions.length, refunds: refunds.length };
         } finally { batchRunning = false; }
     }
-    return { createPaypalPayment, completeVnpay, completePaypal, vnpayIpn, paypalWebhook, validateVnpayNotice,
+    return { completeVnpay, vnpayIpn, validateVnpayNotice,
         paymentMethods, createZalopayPayment: zalopay.createOrder, completeZalopay, zalopayCallback,
-        finalizeVerified, reconcileSession, getReconciliation, requestRefund, refundSession, retryRefund, getRefunds, runReconciliationBatch, paypalRequest };
+        finalizeVerified, reconcileSession, getReconciliation, requestRefund, refundSession, retryRefund, getRefunds, runReconciliationBatch };
 }
 let defaultService;
 function gateway() { return defaultService || (defaultService = createPaymentGatewayService(require('../models'))); }
