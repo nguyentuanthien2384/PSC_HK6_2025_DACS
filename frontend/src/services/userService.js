@@ -87,7 +87,7 @@ const CreateNewProduct = (data) => {
     return axios.post(`/api/create-new-product`, data)
 }
 const getAllProductUser = (data) => {
-    return readCatalog(`/api/get-all-product-user`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
+    return readCatalog(`/api/get-all-product-user`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
 
 }
 const getAllProductAdmin = (data) => {
@@ -151,11 +151,11 @@ const UpdateProductDetailSizeService = (data) => {
 const DeleteProductDetailSizeService = (data) => {
     return axios.delete(`/api/delete-product-detail-size`, deleteConfig(data))
 }
-const getProductFeatureService = (limit, { signal } = {}) => {
-    return readCatalog(`/api/get-product-feature`, { signal, params: { limit: limit } })
+const getProductFeatureService = (limit, { signal, preload } = {}) => {
+    return readCatalog(`/api/get-product-feature`, { signal, preload, params: { limit: limit } })
 }
-const getProductNewService = (limit, { signal } = {}) => {
-    return readCatalog(`/api/get-product-new`, { signal, params: { limit: limit } })
+const getProductNewService = (limit, { signal, preload } = {}) => {
+    return readCatalog(`/api/get-product-new`, { signal, preload, params: { limit: limit } })
 }
 const getProductShopcartService = (data) => {
     return axios.get(`/api/get-product-shopcart`, { params: { userId: data.userId, limit: data.limit } })
@@ -177,7 +177,7 @@ const getDetailBannerByIdService = (id) => {
     return axios.get(`/api/get-detail-banner`, { params: { id: id } })
 }
 const getAllBanner = (data) => {
-    return readCatalog(`/api/get-all-banner`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, keyword: data.keyword } })
+    return readCatalog(`/api/get-all-banner`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, keyword: data.keyword } })
 }
 //=================BLOG=========================//
 const createNewBlogrService = (data) => {

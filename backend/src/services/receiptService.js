@@ -5,6 +5,13 @@ const { positiveInteger, money, fail, resultOf } = require('../utils/commerce');
 const commerce = createCommerceService(db);
 const safeUser = { exclude: ['password', 'usertoken', 'image'] };
 
+async function relatedRows(model, values, options = {}) {
+  const ids = [...new Set(values.map(Number).filter(positiveInteger))];
+  if (!ids.length) return new Map();
+  const rows = await model.findAll({ where: { id: { [Op.in]: ids } }, raw: true, ...options });
+  return new Map(rows.map(row => [Number(row.id), row]));
+}
+
 const validateLine = data => {
   if (!positiveInteger(data.productDetailSizeId) || !positiveInteger(data.quantity) || Number(data.quantity) > 1000000) fail('Sản phẩm và số lượng nhập phải là số nguyên dương.');
   return { productDetailSizeId: Number(data.productDetailSizeId), quantity: Number(data.quantity), price: money(data.price) };
@@ -40,11 +47,18 @@ const getDetailReceiptById = id => resultOf(async () => {
   if (!positiveInteger(id)) fail('Phiếu nhập không hợp lệ.');
   const receipt = await db.Receipt.findByPk(id, { raw: true });
   if (!receipt) fail('Không tìm thấy phiếu nhập.', 2);
-  receipt.receiptDetail = await db.ReceiptDetail.findAll({ where: { receiptId: id }, raw: true });
+  receipt.receiptDetail = await db.ReceiptDetail.findAll({ where: { receiptId: id }, order: [['id', 'ASC']], raw: true });
+  const sizes = await relatedRows(db.ProductDetailSize, receipt.receiptDetail.map(line => line.productDetailSizeId), {
+    include: [{ model: db.Allcode, as: 'sizeData', attributes: ['value', 'code'] }], nest: true,
+  });
+  const details = await relatedRows(db.ProductDetail, [...sizes.values()].map(size => size.productdetailId), { attributes: { exclude: ['description'] } });
+  const products = await relatedRows(db.Product, [...details.values()].map(detail => detail.productId), {
+    attributes: { exclude: ['contentHTML', 'contentMarkdown'] },
+  });
   for (const line of receipt.receiptDetail) {
-    line.productDetailSizeData = await db.ProductDetailSize.findByPk(line.productDetailSizeId, { include: [{ model: db.Allcode, as: 'sizeData', attributes: ['value', 'code'] }], raw: true, nest: true });
-    line.productDetailData = line.productDetailSizeData ? await db.ProductDetail.findByPk(line.productDetailSizeData.productdetailId, { raw: true }) : null;
-    line.productData = line.productDetailData ? await db.Product.findByPk(line.productDetailData.productId, { raw: true }) : null;
+    line.productDetailSizeData = sizes.get(Number(line.productDetailSizeId)) || null;
+    line.productDetailData = details.get(Number(line.productDetailSizeData?.productdetailId)) || null;
+    line.productData = products.get(Number(line.productDetailData?.productId)) || null;
   }
   return { errCode: 0, data: receipt };
 });
@@ -52,9 +66,13 @@ const getAllReceipt = (data = {}) => resultOf(async () => {
   const filter = { order: [['createdAt', 'DESC']], raw: true };
   if (data.limit !== undefined) { filter.limit = Math.min(100, Math.max(1, Number(data.limit) || 10)); filter.offset = Math.max(0, Number(data.offset) || 0); }
   const result = await db.Receipt.findAndCountAll(filter);
+  const [users, suppliers] = await Promise.all([
+    relatedRows(db.User, result.rows.map(receipt => receipt.userId), { attributes: safeUser }),
+    relatedRows(db.Supplier, result.rows.map(receipt => receipt.supplierId)),
+  ]);
   for (const receipt of result.rows) {
-    receipt.userData = await db.User.findByPk(receipt.userId, { attributes: safeUser, raw: true });
-    receipt.supplierData = await db.Supplier.findByPk(receipt.supplierId, { raw: true });
+    receipt.userData = users.get(Number(receipt.userId)) || null;
+    receipt.supplierData = suppliers.get(Number(receipt.supplierId)) || null;
   }
   return { errCode: 0, data: result.rows, count: result.count };
 });

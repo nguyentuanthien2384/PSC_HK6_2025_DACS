@@ -13,7 +13,8 @@
     text-decoration: underline;
 }
 .route-loading {
-    min-height: 55vh;
+    min-height: 90vh;
+    min-height: 90svh;
     display: grid;
     place-items: center;
     color: #667361;

@@ -12,6 +12,8 @@ test('one Vercel project routes APIs ahead of the React SPA', () => {
     assert.equal(config.framework, null);
     assert.equal(config.outputDirectory, 'frontend/build');
     assert.equal(config.buildCommand, 'npm run build:vercel');
+    assert.deepEqual(config.regions, ['fra1']);
+    assert.equal(manifest.scripts['vercel-build'], 'node scripts/compile-vercel-backend.cjs');
     assert.ok(fs.existsSync(path.join(root, 'api/index.js')));
     const resolve = pathname => config.rewrites.find(rule => new RegExp(`^${rule.source}$`).test(pathname))?.destination;
     for (const pathname of ['/api', '/api/health', '/api/payment-methods', '/api/payments/vnpay/ipn', '/api/payments/zalopay/callback', '/api/cron/reconcile', '/api/media/product-images/1/version/card']) {
@@ -21,7 +23,7 @@ test('one Vercel project routes APIs ahead of the React SPA', () => {
         assert.equal(resolve(pathname), '/index.html');
     }
     assert.equal(config.crons[0].path, '/api/cron/reconcile');
-    assert.equal(config.functions['api/index.js'].includeFiles, '{backend/src,frontend/public/catalog,frontend/public/resources}/**/*');
+    assert.equal(config.functions['api/index.js'].includeFiles, '{backend/dist,frontend/public/catalog,frontend/public/resources}/**/*');
 });
 
 test('root dependency manifest and lock match backend runtime dependencies', () => {

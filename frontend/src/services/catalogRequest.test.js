@@ -28,6 +28,15 @@ test('simultaneous catalog reads share transport and every later read refreshes 
     expect(axios.get).toHaveBeenCalledTimes(2);
 });
 
+test('startup can consume the matching preload after it finishes without reusing it for subsequent visits', async () => {
+    axios.get.mockResolvedValueOnce({ stock: 2 }).mockResolvedValueOnce({ stock: 1 });
+    await readCatalog('/initial', { params: { limit: 6 }, preload: true });
+    await expect(readCatalog('/initial', { params: { limit: 6 } })).resolves.toEqual({ stock: 2 });
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    await expect(readCatalog('/initial', { params: { limit: 6 } })).resolves.toEqual({ stock: 1 });
+    expect(axios.get).toHaveBeenCalledTimes(2);
+});
+
 test('StrictMode cleanup and synchronous remount retain one active transport', async () => {
     const network = deferred();
     axios.get.mockReturnValue(network.promise);

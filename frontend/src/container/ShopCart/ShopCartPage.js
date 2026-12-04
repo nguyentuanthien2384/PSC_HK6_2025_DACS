@@ -18,6 +18,7 @@ import AddressUsersModal from "./AdressUserModal";
 import { toast } from "react-toastify";
 import CommonUtils from "../../utils/CommonUtils";
 import { cartItemAvailabilityError, discountedSubtotal } from "../../utils/checkout";
+import storeVoucherLogo from "../../resources/img/storeVoucher.png";
 
 function ShopCartPage(props) {
     const dispatch = useDispatch();
@@ -241,7 +242,7 @@ function ShopCartPage(props) {
                                 width="20px"
                                 height="20px"
                                 style={{ marginLeft: "-3px" }}
-                                src="/resources/img/storeVoucher.png"
+                                src={storeVoucherLogo}
                                 alt=""
                             ></img>
                             <span className="name-easier">Easier voucher</span>

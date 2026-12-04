@@ -60,11 +60,11 @@ function AddressUser(props) {
         {!dataAddressUser.length && <p>Chưa có địa chỉ nhận hàng. Địa chỉ đầu tiên sẽ được đặt làm mặc định.</p>}
         {dataAddressUser.map(item => <div key={item.id} className="box-address-user">
             <div className="content-left">
-                <p><strong>{item.shipName}</strong>{item.isDefault && <span className="badge bg-success ms-2">Mặc định</span>}</p>
+                <p><strong>{item.shipName}</strong>{item.isDefault && <span className="badge bg-success ml-2">Mặc định</span>}</p>
                 <p>{item.shipPhonenumber} · {item.shipEmail}</p>
                 <p>{item.shipAdress}</p>
             </div>
-            <div className="content-right d-flex flex-wrap align-items-start gap-2">
+            <div className="content-right d-flex flex-wrap align-items-start">
                 {!item.isDefault && <button type="button" disabled={busy} className="btn btn-outline-primary btn-sm" onClick={() => makeDefault(item.id)}>Đặt làm mặc định</button>}
                 <button type="button" disabled={busy} className="btn btn-outline-secondary btn-sm" onClick={() => { setAddressUserId(item.id); setOpenModal(true); }}>Sửa</button>
                 <button type="button" disabled={busy} className="btn btn-outline-danger btn-sm" onClick={() => removeAddress(item.id)}>Xóa</button>

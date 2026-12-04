@@ -82,7 +82,7 @@
         min-height: var(--mobile-navbar-height);
     }
     .header_area .navbar-brand { margin-right: 6px; }
-    .header_area .navbar-brand img { width: clamp(84px, 30vw, 137px); }
+    .header_area .navbar-brand img { width: clamp(84px, 30vw, 137px); height: auto; }
     .header_area .navbar-toggler {
         order: 1;
         width: 36px;

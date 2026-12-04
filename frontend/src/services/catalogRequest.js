@@ -4,22 +4,35 @@ import { getToken } from '../utils/token';
 const pending = new Map();
 const cancelled = () => Object.assign(new Error('Request cancelled'), { name: 'AbortError', code: 'ERR_CANCELED' });
 
-// Share only requests that are still running, scoped to the current account.
-// A later visit always fetches current data; mutations can bypass older reads.
-export function readRequest(url, { params = {}, signal, fresh = false } = {}) {
+// Share in-flight reads and a single short-lived startup preload, scoped to
+// the current account. Later visits fetch again and mutations can bypass older reads.
+export function readRequest(url, { params = {}, signal, fresh = false, preload = false } = {}) {
     if (signal?.aborted) return Promise.reject(cancelled());
     const key = JSON.stringify([url, getToken(), Object.entries(params).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))]);
     let entry = fresh ? undefined : pending.get(key);
+    const evict = () => {
+        clearTimeout(entry.preloadTimer);
+        entry.preloadTimer = undefined;
+        if (pending.get(key) === entry) pending.delete(key);
+    };
     if (!entry) {
         const controller = new AbortController();
         entry = { controller, subscribers: new Set() };
         pending.set(key, entry);
         entry.request = Promise.resolve().then(() => axios.get(url, { params, signal: controller.signal }));
-        entry.request.then(() => {
-            if (pending.get(key) === entry) pending.delete(key);
-        }, () => {
-            if (pending.get(key) === entry) pending.delete(key);
-        });
+        entry.request.then(() => { if (!entry.preloadTimer) evict(); }, evict);
+    }
+    if (preload) {
+        entry.preloadTimer ??= setTimeout(() => {
+            evict();
+            if (!entry.subscribers.size) entry.controller.abort();
+        }, 5000);
+        return entry.request;
+    }
+    if (entry.preloadTimer) {
+        clearTimeout(entry.preloadTimer);
+        entry.preloadTimer = undefined;
+        entry.request.then(evict, evict);
     }
     return new Promise((resolve, reject) => {
         const subscriber = {};

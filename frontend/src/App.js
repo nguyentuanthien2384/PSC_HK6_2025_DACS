@@ -7,6 +7,8 @@ import RequireAuth from "./component/RequireAuth";
 import RouteScrollReset from "./component/RouteScrollReset";
 import RoutePreload from "./component/RoutePreload";
 import { lazyPage } from "./utils/lazyPage";
+import { getAllBanner, getAllProductUser, getProductFeatureService, getProductNewService } from "./services/userService";
+import { PAGINATION } from "./utils/constant";
 import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 
 const HomePage = lazyPage(() => import("./container/Home/HomePage"));
@@ -38,6 +40,28 @@ const shoppingPages = {
     '/voucher': VoucherHomePage,
     '/about': AboutPage,
 };
+
+// The startup page and its public data can load in parallel. The served route
+// consumes this short-lived preload through the same request helper.
+export function preloadInitialStorefront(pathname) {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    if (path === '/') {
+        Promise.allSettled([
+            HomePage.preload(),
+            getProductFeatureService(6, { preload: true }),
+            getProductNewService(8, { preload: true }),
+            getAllBanner({ limit: 6, offset: 0, keyword: '', preload: true }),
+        ]);
+    } else if (path === '/shop') {
+        Promise.allSettled([
+            ShopPage.preload(),
+            getAllProductUser({
+                limit: PAGINATION.pagerow, offset: 0, sortPrice: '', sortName: '',
+                categoryId: '', brandId: '', keyword: '', preload: true,
+            }),
+        ]);
+    }
+}
 
 function App() {
     return (

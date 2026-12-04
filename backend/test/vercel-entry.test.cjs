@@ -1,6 +1,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+const { existsSync } = require('node:fs');
+const path = require('node:path');
 
 process.env.NODE_ENV = 'production';
 process.env.VERCEL = '1';
@@ -16,7 +18,9 @@ delete process.env.CORS_ORIGINS;
 delete process.env.DB_POOL_MAX;
 
 const app = require('../../api/index');
-const db = require('../src/models');
+const compiled = existsSync(path.join(__dirname, '../dist/vercelApp.js'));
+const runtime = compiled ? '../dist' : '../src';
+const db = require(runtime + '/models');
 const authenticate = db.sequelize.authenticate;
 let server;
 let base;
@@ -44,8 +48,13 @@ test('Vercel entry serves API health and payment methods from the production ori
     assert.equal(typeof (await response.json()).data.vnpay, 'boolean');
 });
 
+test('compiled entry starts without loading Babel', { skip: !compiled }, () => {
+    assert.equal(require.cache[require.resolve('../../api/index')].exports, require('../dist/vercelApp'));
+    assert.equal(require.cache[require.resolve('@babel/register')], undefined);
+});
+
 test('Vercel config preserves CA newlines and verifies the MySQL hostname', () => {
-    const { production } = require('../src/config/config');
+    const { production } = require(runtime + '/config/config');
     assert.equal(production.dialectOptions.ssl.ca, 'certificate-line-one\ncertificate-line-two');
     assert.equal(production.dialectOptions.ssl.rejectUnauthorized, true);
     assert.equal(production.dialectOptions.ssl.verifyIdentity, true);
@@ -60,8 +69,8 @@ test('Vercel entry denies scheduled reconciliation without the bearer secret', a
 });
 
 test('Vercel entry invokes both batches for a valid cron secret', async () => {
-    const gateway = require('../src/services/paymentGatewayService').gateway();
-    const shipping = require('../src/services/shippingProviderService');
+    const gateway = require(runtime + '/services/paymentGatewayService').gateway();
+    const shipping = require(runtime + '/services/shippingProviderService');
     const originalPayment = gateway.runReconciliationBatch;
     const originalShipping = shipping.createShippingProviderService;
     let paymentCalls = 0;

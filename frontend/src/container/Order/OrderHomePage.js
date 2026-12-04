@@ -290,7 +290,7 @@ function OrderHomePage(props) {
                                                         <div className="content-left">
                                                             <span>
                                                                 {item.shipName}{" "}
-                                                                {item.isDefault && <span className="badge bg-success ms-1">Mặc định</span>}
+                                                                {item.isDefault && <span className="badge bg-success ml-1">Mặc định</span>}
                                                                 (
                                                                 {
                                                                     item.shipPhonenumber

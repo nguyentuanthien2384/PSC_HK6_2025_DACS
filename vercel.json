@@ -4,9 +4,10 @@
   "installCommand": "npm ci --include=dev && npm --prefix frontend ci --include=dev --legacy-peer-deps",
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "frontend/build",
+  "regions": ["fra1"],
   "functions": {
     "api/index.js": {
-      "includeFiles": "{backend/src,frontend/public/catalog,frontend/public/resources}/**/*",
+      "includeFiles": "{backend/dist,frontend/public/catalog,frontend/public/resources}/**/*",
       "maxDuration": 60
     }
   },

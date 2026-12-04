@@ -25,6 +25,15 @@ function login(roleId = 'R1') {
 }
 beforeEach(() => { localStorage.clear(); login(); });
 
+test('the legacy admin stylesheet is active only while its layout is mounted', () => {
+    const stylesheet = () => document.head.querySelector('link[href$="/resources/css/stylesAdmin.css"]');
+    expect(stylesheet()).toBeNull();
+    const { unmount } = render(<MemoryRouter><React.StrictMode><AdminLayout /></React.StrictMode></MemoryRouter>);
+    expect(stylesheet()).toBeInTheDocument();
+    unmount();
+    expect(stylesheet()).toBeNull();
+});
+
 test('staff navigation contains operational tools and excludes owner settings', () => {
     login('R4');
     render(<MemoryRouter initialEntries={['/system/home/inventory']}><SideBar /></MemoryRouter>);

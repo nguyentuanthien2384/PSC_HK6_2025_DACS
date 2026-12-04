@@ -1,17 +1,17 @@
 import { getUser } from '../../utils/token';
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import HomeBanner from '../../component/HomeFeature/HomeBanner';
 import MainFeature from '../../component/HomeFeature/MainFeature';
 import ProductFeature from '../../component/HomeFeature/ProductFeature';
 import NewProductFeature from '../../component/HomeFeature/NewProductFeature';
 import HomeBlog from '../../component/HomeFeature/HomeBlog';
 import { getAllBanner, getProductFeatureService, getProductNewService, getNewBlog, getProductRecommendService } from '../../services/userService';
-import Slider from 'react-slick';
-import 'slick-carousel/slick/slick.css';
-import 'slick-carousel/slick/slick-theme.css';
 import './HomePage.scss';
 
 const initialCollection = { data: [], loading: true, error: '' };
+const HomeCarousel = lazy(() => import('../../component/HomeFeature/HomeCarousel').catch(() => ({
+    default: ({ banners }) => <HomeBanner image={banners[0].image} name={banners[0].name} priority />,
+})));
 
 function HomePage() {
     const [featured, setFeatured] = useState(initialCollection);
@@ -19,19 +19,6 @@ function HomePage() {
     const [recommendations, setRecommendations] = useState({ data: [], loading: false, error: '' });
     const [blogs, setBlogs] = useState([]);
     const [banners, setBanners] = useState([]);
-    const [bannersLoading, setBannersLoading] = useState(true);
-    const [bannerAutoplay, setBannerAutoplay] = useState(() => document.visibilityState !== 'hidden' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
-    useEffect(() => {
-        const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-        const updateAutoplay = () => setBannerAutoplay(document.visibilityState !== 'hidden' && !motion?.matches);
-        document.addEventListener('visibilitychange', updateAutoplay);
-        motion?.addEventListener?.('change', updateAutoplay);
-        return () => {
-            document.removeEventListener('visibilitychange', updateAutoplay);
-            motion?.removeEventListener?.('change', updateAutoplay);
-        };
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -60,8 +47,7 @@ function HomePage() {
             .then((response) => {
                 if (!cancelled && response?.errCode === 0) setBanners(response.data || []);
             })
-            .catch(() => {})
-            .finally(() => { if (!cancelled) setBannersLoading(false); });
+            .catch(() => {});
         getNewBlog(3, { signal: controller.signal })
             .then((response) => {
                 if (!cancelled && response?.errCode === 0) setBlogs(response.data || []);
@@ -71,27 +57,14 @@ function HomePage() {
         return () => { cancelled = true; controller.abort(); };
     }, []);
 
-    const bannerSettings = {
-        dots: false,
-        infinite: banners.length > 1,
-        speed: 500,
-        slidesToShow: 1,
-        slidesToScroll: 1,
-        autoplaySpeed: 4000,
-        autoplay: banners.length > 1 && bannerAutoplay,
-        lazyLoad: 'ondemand',
-        pauseOnFocus: true,
-        cssEase: 'ease',
-    };
+    const firstBanner = banners[0];
+    const staticBanner = firstBanner && <HomeBanner image={firstBanner.image} name={firstBanner.name} priority />;
 
     return (
         <main className="store-home">
-            {bannersLoading && <div className="store-home__banner-loading" aria-hidden="true" />}
-            {!!banners.length && (
-                <Slider {...bannerSettings}>
-                    {banners.map((item, index) => <HomeBanner key={item.id} image={item.image} name={item.name} priority={index === 0} />)}
-                </Slider>
-            )}
+            {banners.length > 1
+                ? <Suspense fallback={staticBanner}><HomeCarousel banners={banners} /></Suspense>
+                : staticBanner}
             <MainFeature />
             <ProductFeature
                 title="Gợi ý sản phẩm"

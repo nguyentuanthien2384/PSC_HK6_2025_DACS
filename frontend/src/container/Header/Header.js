@@ -59,7 +59,7 @@ const Header = () => {
                 <div className="container">
                     <nav className="navbar navbar-expand-lg navbar-light w-100">
                         <NavLink to="/" className="navbar-brand logo_h">
-                            <img src="/resources/img/logo.png" alt="Eiser" />
+                            <img src="/resources/img/logo.png" alt="Eiser" width="137" height="38" />
                         </NavLink>
                         <button
                             className="navbar-toggler"

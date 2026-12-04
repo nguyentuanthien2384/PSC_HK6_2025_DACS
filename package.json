@@ -14,7 +14,8 @@
     "db:seed:activity": "npm --prefix backend run db:seed:activity",
     "db:verify:activity": "npm --prefix backend run db:verify:activity",
     "build:vercel": "node scripts/build-vercel.cjs",
-    "test:vercel": "node --test backend/test/vercel-entry.test.cjs scripts/vercel-config.test.cjs"
+    "vercel-build": "node scripts/compile-vercel-backend.cjs",
+    "test:vercel": "npm run vercel-build && node --test backend/test/vercel-entry.test.cjs scripts/vercel-config.test.cjs"
   },
   "engines": {
     "node": "22.x"

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { lazyWithPreload as lazy } from '../../utils/lazyPage';
 import RoutePreload from '../../component/RoutePreload';
 import PageLoadBoundary from '../../component/PageLoadBoundary';
@@ -82,6 +82,17 @@ export function AdminLayout({ children }) {
     const [navigationOpen, setNavigationOpen] = useState(false);
     const [mobileNavigation, setMobileNavigation] = useState(() => window.matchMedia?.('(max-width: 991px)').matches || false);
     const location = useLocation();
+    useLayoutEffect(() => {
+        // The legacy stylesheet contains global Bootstrap rules. Activate it
+        // only within the admin route and let workspace rules retain priority.
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = `${process.env.PUBLIC_URL || ''}/resources/css/stylesAdmin.css`;
+        const anchor = document.querySelector('meta[name="admin-stylesheet-anchor"]');
+        if (anchor) anchor.before(stylesheet);
+        else document.head.appendChild(stylesheet);
+        return () => stylesheet.remove();
+    }, []);
     useEffect(() => { setNavigationOpen(false); }, [location.pathname, location.search]);
     useEffect(() => {
         const breakpoint = window.matchMedia?.('(max-width: 991px)');
