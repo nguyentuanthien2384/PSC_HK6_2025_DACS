@@ -20,7 +20,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
     function scopedDatabase(transaction, sql) {
         const scoped = { ...db };
         for (const name of ['Product', 'ProductDetail', 'ProductDetailSize', 'ProductImage', 'ReceiptDetail', 'OrderDetail', 'OrderProduct', 'PaymentSession', 'InventoryAdjustment', 'StockMovement']) {
-            scoped[name] = Object.fromEntries(['findAll', 'findAndCountAll', 'sum'].map(method => [method, (...args) => {
+            scoped[name] = Object.fromEntries(['findAll', 'findAndCountAll', 'count', 'sum'].map(method => [method, (...args) => {
                 const options = args.at(-1);
                 args[args.length - 1] = { ...options, transaction, logging: statement => sql.push(statement) };
                 return db[name][method](...args);
@@ -50,7 +50,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
             assert.equal(result.errCode, 0); assert.equal(result.count, 7);
             assert.deepEqual(result.data.map(product => product.id), [activeProducts[4].id, activeProducts[3].id, activeProducts[2].id]);
             assert.deepEqual(result.data.map(product => Number(product.price)), [400, 500, 600]);
-            assert.equal(sql.length, 4, sql.join('\n'));
+            assert.equal(sql.length, 2, sql.join('\n'));
             assert.ok(sql.every(statement => !/`image`|`contentHTML`|`contentMarkdown`|`description`/.test(statement)), sql.join('\n'));
             for (const product of result.data) {
                 assert.equal(product.productDetail.length, 1);

@@ -15,7 +15,7 @@ function catalogDb({ products = [], details = [], images = [], sizes = [], ratin
         return rows.filter(row => matches(row, query.where)).sort((left, right) => {
             for (const [field, direction] of query.order || []) {
                 let leftValue = left[field], rightValue = right[field];
-                if (field?.val?.startsWith('(SELECT')) {
+                if (field?.val?.startsWith('(SELECT') || field?.col === 'productDetailData.discountPrice') {
                     leftValue = details.filter(detail => detail.productId === left.id).sort((a, b) => a.id - b.id)[0]?.discountPrice;
                     rightValue = details.filter(detail => detail.productId === right.id).sort((a, b) => a.id - b.id)[0]?.discountPrice;
                 } else if (field?.val?.startsWith('CASE')) {
@@ -28,8 +28,22 @@ function catalogDb({ products = [], details = [], images = [], sizes = [], ratin
             return 0;
         }).slice(query.offset || 0, query.limit ? (query.offset || 0) + query.limit : undefined).map(row => project(row, query.attributes));
     }
+    function withCardJoin(rows, query) {
+        const variantJoin = query.include?.find(include => include.association === 'productDetailData');
+        if (!variantJoin) return rows;
+        const imageJoin = variantJoin.include.find(include => include.association === 'productImageData');
+        const first = (list, filter) => list.filter(filter).sort((a, b) => a.id - b.id)[0];
+        return rows.map(row => {
+            const variant = first(details, detail => detail.productId === row.id);
+            const image = variant && first(images, image => image.productdetailId === variant.id);
+            return { ...row, productDetailData: variant ? {
+                ...project(variant, variantJoin.attributes), productImageData: image ? project(image, imageJoin.attributes) : null,
+            } : null };
+        });
+    }
     const table = (name, rows) => ({
-        async findAll(query) { queries.push({ name, query }); return queryRows(rows, query); },
+        async findAll(query) { queries.push({ name, query }); return withCardJoin(queryRows(rows, query), query); },
+        async count(query) { queries.push({ name, query, method: 'count' }); return rows.filter(row => matches(row, query.where)).length; },
         async findAndCountAll(query) { queries.push({ name, query, sqlCount: 2 }); return { rows: queryRows(rows, query), count: rows.filter(row => matches(row, query.where)).length }; },
     });
     return {

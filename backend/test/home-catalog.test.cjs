@@ -19,11 +19,12 @@ const products = [
     { id: 3, name: 'Current new', statusId: 'S1', view: 10, createdAt: 30 },
 ];
 
-test('featured and new home sections exclude retired records before applying order and limit', async () => {
-    const { service } = serviceWith({ products });
+test('featured and new home sections use one read each and exclude retired records before applying order and limit', async () => {
+    const { service, queries } = serviceWith({ products });
     assert.deepEqual((await service.getProductFeature(1)).data.map(product => product.id), [2]);
     assert.deepEqual((await service.getProductNew(1)).data.map(product => product.id), [3]);
     assert.deepEqual((await service.getProductFeature(100)).data.map(product => product.id), [2, 3]);
+    assert.deepEqual(queries.map(query => query.name), ['Product', 'Product', 'Product']);
 });
 
 test('home listing limits are finite positive integers bounded at 100', async () => {

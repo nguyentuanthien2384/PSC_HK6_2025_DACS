@@ -21,17 +21,24 @@ function fixture(count = 30) {
     return { products, details, images, sizes };
 }
 
-test('public catalog needs four SQL reads for one or one hundred cards, without fetching blobs or article bodies', async () => {
+test('public catalog needs two SQL reads for one or one hundred cards, without fetching blobs or article bodies', async () => {
     for (const limit of [1, 100]) {
         const { db, queries } = catalogDb(fixture(100));
         const result = await createCatalogService(db).list({ limit });
         assert.equal(result.data.length, limit);
-        assert.equal(queries.reduce((sum, query) => sum + (query.sqlCount || 1), 0), 4);
-        assert.deepEqual(queries.map(query => query.name), ['Product', 'ProductDetail', 'ProductImage']);
+        assert.equal(queries.reduce((sum, query) => sum + (query.sqlCount || 1), 0), 2);
+        assert.equal(queries[1].method, 'count');
+        assert.equal(queries[1].query.include, undefined);
         assert.ok(!queries[0].query.attributes.includes('contentHTML'));
         assert.ok(!queries[0].query.attributes.includes('contentMarkdown'));
-        assert.ok(!queries[1].query.attributes.includes('description'));
-        assert.ok(!queries[2].query.attributes.includes('image'));
+        const detailJoin = queries[0].query.include.find(include => include.association === 'productDetailData');
+        const [imageJoin] = detailJoin.include;
+        assert.equal(detailJoin.required, false);
+        assert.equal(imageJoin.required, false);
+        assert.ok(!detailJoin.attributes.includes('description'));
+        assert.ok(!imageJoin.attributes.includes('image'));
+        assert.match(detailJoin.where.id[Op.eq].val, /ORDER BY `firstDetail`.`id` ASC LIMIT 1/);
+        assert.match(imageJoin.where.id[Op.eq].val, /ORDER BY `firstImage`.`id` ASC LIMIT 1/);
         assert.equal(result.data[0].productDetail.length, 1);
         assert.equal(result.data[0].productDetail[0].productImage.length, 1);
         assert.match(result.data[0].productDetail[0].productImage[0].image, /^\/api\/media\/product-images\/\d+\/[a-f0-9]{64}\/card$/);
@@ -45,7 +52,7 @@ test('price ordering happens globally in SQL before pagination and uses the disp
     const result = await createCatalogService(db).list({ limit: 3, offset: 3, sortPrice: 'true' });
     assert.deepEqual(result.data.map(product => product.id), [17, 16, 15]);
     assert.deepEqual(result.data.map(product => product.price), [400, 500, 600]);
-    assert.match(queries[0].query.order[0][0].val, /ORDER BY `catalogDetail`.`id` ASC LIMIT 1/);
+    assert.equal(queries[0].query.order[0][0].col, 'productDetailData.discountPrice');
     assert.equal(queries[0].query.limit, 3);
     assert.equal(queries[0].query.offset, 3);
 });
@@ -73,10 +80,10 @@ test('admin catalog batches all variants and sizes while retaining the full rece
 test('empty pages skip child queries and products without variants have a safe empty card', async () => {
     const { db, queries } = catalogDb({ products: [{ id: 1, statusId: 'S1', name: 'No variants' }] });
     const catalog = createCatalogService(db);
-    assert.deepEqual((await catalog.list({ offset: 10 })).data, []); assert.equal(queries.length, 1);
+    assert.deepEqual((await catalog.list({ offset: 10 })).data, []); assert.equal(queries.length, 2);
     const card = (await catalog.list({ limit: 1 })).data[0];
     assert.equal(card.price, null); assert.deepEqual(card.productDetail, []);
-    assert.equal(queries.at(-1).name, 'ProductDetail');
+    assert.ok(queries.every(query => query.name === 'Product'));
 });
 
 test('recommendations favor neighbors with shared positive ratings using a bounded metadata-only read', async () => {

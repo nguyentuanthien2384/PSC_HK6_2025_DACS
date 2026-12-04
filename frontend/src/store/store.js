@@ -2,7 +2,6 @@ import { createStore, applyMiddleware, compose } from "redux";
 import { thunk } from "redux-thunk";
 import rootReducer from "../reducer";
 import { SHOP_CART } from "../utils/constant";
-import { persistStore } from "redux-persist";
 import { createStateSyncMiddleware } from "redux-state-sync";
 
 const environment = process.env.NODE_ENV || "development";
@@ -27,5 +26,4 @@ const store = createStore(
 );
 
 export const dispatch = store.dispatch;
-export const persistor = persistStore(store);
 export default store;
