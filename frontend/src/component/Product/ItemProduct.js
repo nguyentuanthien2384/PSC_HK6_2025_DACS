@@ -24,18 +24,21 @@ function ItemProduct({ id, type, name, brand, img, discountPrice, price, badge, 
     const hasDiscount = originalPrice !== null && sellingPrice !== null && sellingPrice < originalPrice;
     const discountPercent = hasDiscount ? Math.round((1 - sellingPrice / originalPrice) * 100) : 0;
     const productName = name || 'Sản phẩm';
+    const displayedPrice = sellingPrice !== null ? priceFormatter.format(sellingPrice) : 'Liên hệ';
+    const thumbnail = productThumbnail(img);
 
     return (
         <div className={`ecommerce-product-card-slot ${type || ''}`}>
             <Link
                 className="ecommerce-product-card"
                 to={`/detail-product/${id}`}
+                state={{ productPreview: { id, name: productName, brand, thumbnail, displayedPrice } }}
                 aria-label={`Xem chi tiết ${productName}`}
             >
                 <div className="ecommerce-product-card__image">
                     {img && !imageFailed ? (
                         <img
-                            src={productThumbnail(img)}
+                            src={thumbnail}
                             alt={productName}
                             loading={eager ? 'eager' : 'lazy'}
                             decoding="async"
@@ -69,7 +72,7 @@ function ItemProduct({ id, type, name, brand, img, discountPrice, price, badge, 
                     <h3 className="ecommerce-product-card__name" title={productName}>{productName}</h3>
                     <div className="ecommerce-product-card__pricing">
                         <span className="ecommerce-product-card__price">
-                            {sellingPrice !== null ? priceFormatter.format(sellingPrice) : 'Liên hệ'}
+                            {displayedPrice}
                         </span>
                         {hasDiscount && (
                             <del className="ecommerce-product-card__original-price">{priceFormatter.format(originalPrice)}</del>

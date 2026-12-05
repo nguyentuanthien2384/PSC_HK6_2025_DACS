@@ -177,8 +177,9 @@ const getDetailBannerByIdService = (id) => {
     return axios.get(`/api/get-detail-banner`, { params: { id: id } })
 }
 const getAllBanner = (data) => {
-    return readCatalog(`/api/get-all-banner`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, keyword: data.keyword } })
+    return readCatalog(`/api/get-all-banner`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, keyword: data.keyword, includeCount: data.includeCount } })
 }
+export const getHomeBanners = (options) => getAllBanner({ limit: 6, includeCount: false, ...options });
 //=================BLOG=========================//
 const createNewBlogrService = (data) => {
     return axios.post(`/api/create-new-blog`, data)

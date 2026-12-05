@@ -1,4 +1,5 @@
 import bannerService from '../services/bannerService';
+const { sendPublicCollection } = require('../utils/publicCollection');
 
 let createNewBanner = async (req, res) => {
     try {
@@ -27,7 +28,7 @@ let getDetailBanner = async (req, res) => {
 let getAllBanner = async (req, res) => {
     try {
         let data = await bannerService.getAllBanner(req.query);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

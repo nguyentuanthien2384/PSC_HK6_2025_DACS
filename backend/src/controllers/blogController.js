@@ -1,4 +1,5 @@
 import blogService from '../services/blogService';
+const { sendPublicCollection } = require('../utils/publicCollection');
 
 let createNewBlog = async (req, res) => {
     try {
@@ -75,7 +76,7 @@ let getFeatureBlog = async (req, res) => {
 let getNewBlog = async (req, res) => {
     try {
         let data = await blogService.getNewBlog(req.query);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

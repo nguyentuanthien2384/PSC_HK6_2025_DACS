@@ -8,7 +8,7 @@ import RouteScrollReset from "./component/RouteScrollReset";
 import RoutePreload from "./component/RoutePreload";
 import DetailProductRoute from "./container/DetailProduct/DetailProductRoute";
 import { lazyPage } from "./utils/lazyPage";
-import { getAllBanner, getAllProductUser, getDetailProductByIdService, getProductFeatureService, getProductNewService } from "./services/userService";
+import { getHomeBanners, getAllProductUser, getDetailProductByIdService, getProductFeatureService, getProductNewService } from "./services/userService";
 import { PAGINATION } from "./utils/constant";
 import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 
@@ -49,9 +49,9 @@ export function preloadInitialStorefront(pathname) {
     if (path === '/') {
         Promise.allSettled([
             HomePage.preload(),
+            getHomeBanners({ preload: true }),
             getProductFeatureService(6, { preload: true }),
             getProductNewService(8, { preload: true }),
-            getAllBanner({ limit: 6, offset: 0, keyword: '', preload: true }),
         ]);
     } else if (path === '/shop') {
         Promise.allSettled([

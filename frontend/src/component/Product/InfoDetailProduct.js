@@ -3,7 +3,6 @@ import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
 import { addItemCartStart } from '../../action/ShopCartAction';
 import { productThumbnail } from '../../utils/media';
-import './InfoDetailProduct.scss';
 
 const emptyDetails = [];
 const priceFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });

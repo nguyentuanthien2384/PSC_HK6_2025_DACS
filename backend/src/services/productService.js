@@ -107,29 +107,32 @@ const getDetailProductById = async (id, actor) => {
 };
 
 async function loadProductDetails(productId) {
-    const details = await db.ProductDetail.findAll({ where: { productId }, order: [['id', 'ASC']], raw: true });
+    const rows = await db.ProductDetail.findAll({
+        where: { productId },
+        include: [{
+            association: 'productDetailSize', required: false,
+            include: [{ model: db.Allcode, as: 'sizeData', attributes: ['value', 'code'] }],
+        }],
+        order: [['id', 'ASC'], ['productDetailSize', 'id', 'ASC']],
+        raw: false,
+    });
+    const details = rows.map(row => row.get({ plain: true }));
     if (!details.length) return [];
     const detailIds = details.map(detail => detail.id);
-    // Gallery reads and live stock do not depend on one another. Start inventory
-    // as soon as sizes arrive instead of waiting for every gallery row first.
-    const [images, { sizes, stocks }] = await Promise.all([
+    const sizeIds = details.flatMap(detail => detail.productDetailSize.map(size => size.id));
+    const [images, stocks] = await Promise.all([
         db.ProductImage.findAll({
             where: { productdetailId: { [Op.in]: detailIds } },
             attributes: ['id', 'productdetailId', 'caption', 'imageVersion', 'updatedAt'], order: [['id', 'ASC']], raw: true,
         }),
-        (async () => {
-            const sizes = await db.ProductDetailSize.findAll({
-                where: { productdetailId: { [Op.in]: detailIds } },
-                include: [{ model: db.Allcode, as: 'sizeData', attributes: ['value', 'code'] }],
-                order: [['id', 'ASC']], raw: true, nest: true,
-            });
-            return { sizes, stocks: await catalogStocks(db, sizes.map(size => size.id)) };
-        })(),
+        catalogStocks(db, sizeIds),
     ]);
-    const byDetail = new Map(details.map(detail => [Number(detail.id), { ...detail, productImage: [], productDetailSize: [] }]));
+    const byDetail = new Map(details.map(detail => [Number(detail.id), {
+        ...detail, productImage: [],
+        productDetailSize: detail.productDetailSize.map(size => ({ ...size, stock: stocks.get(Number(size.id)) || 0 })),
+    }]));
     for (const image of images) byDetail.get(Number(image.productdetailId))?.productImage.push({ ...image, image: productImageUrl(image, 'detail') });
-    for (const size of sizes) byDetail.get(Number(size.productdetailId))?.productDetailSize.push({ ...size, stock: stocks.get(Number(size.id)) || 0 });
-    return details.map(detail => byDetail.get(Number(detail.id)));
+    return [...byDetail.values()];
 }
 let updateProduct = (data) => {
     return new Promise(async (resolve, reject) => {

@@ -1,4 +1,5 @@
 import productService from '../services/productService';
+const { sendPublicCollection } = require('../utils/publicCollection');
 const catalog = require('../services/adminCatalogService').createAdminCatalogService(require('../models'));
 const setLegacyStatus = async (req, res, statusId) => {
     const result = await catalog.updateStatus({ ids: [req.body.id], statusId, reason: req.body.reason || 'Đổi trạng thái sản phẩm từ quản trị' }, req.user);
@@ -272,7 +273,7 @@ let deleteProductDetailSize = async (req, res) => {
 let getProductFeature = async (req, res) => {
     try {
         let data = await productService.getProductFeature(req.query.limit);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({
@@ -284,7 +285,7 @@ let getProductFeature = async (req, res) => {
 let getProductNew = async (req, res) => {
     try {
         let data = await productService.getProductNew(req.query.limit);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

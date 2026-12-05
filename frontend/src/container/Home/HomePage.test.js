@@ -11,7 +11,14 @@ jest.mock('react-slick', () => ({ children, lazyLoad, autoplay, pauseOnFocus }) 
 test('a StrictMode home visit starts one request per public collection instead of downloading each twice', async () => {
     localStorage.clear();
     const oldObserver = global.ResizeObserver;
+    const oldIntersectionObserver = global.IntersectionObserver;
     global.ResizeObserver = class { observe() {} disconnect() {} };
+    let onVisibility;
+    global.IntersectionObserver = class {
+        constructor(callback) { onVisibility = callback; }
+        observe() {}
+        disconnect() {}
+    };
     const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
     axios.get.mockImplementation((url) => Promise.resolve({
         errCode: 0,
@@ -21,6 +28,9 @@ test('a StrictMode home visit starts one request per public collection instead o
     const { unmount, container } = render(<React.StrictMode><HomePage /></React.StrictMode>);
     expect(container.querySelector('.store-home__banner-loading')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Sản phẩm kiểm thử' })).toHaveLength(2));
+    expect(axios.get).toHaveBeenCalledTimes(3);
+    expect(axios.get.mock.calls[0][0]).toContain('get-all-banner');
+    await act(async () => onVisibility([{ isIntersecting: true }]));
     expect(axios.get).toHaveBeenCalledTimes(4);
     expect(new Set(axios.get.mock.calls.map(([url]) => url)).size).toBe(4);
     expect(container.querySelector('.store-home__banner-loading')).toBeNull();
@@ -28,6 +38,7 @@ test('a StrictMode home visit starts one request per public collection instead o
     expect(screen.queryByTestId('banners')).not.toBeInTheDocument();
     unmount();
     global.ResizeObserver = oldObserver;
+    global.IntersectionObserver = oldIntersectionObserver;
     scroll.mockRestore();
 });
 

@@ -149,7 +149,13 @@ test('public details keep live price, stock and gallery metadata while counting 
             if (views.length === 1) await pendingView;
         },
     };
-    f.db.ProductDetail.findAll = async () => f.details.map(row => ({ ...row }));
+    f.db.ProductDetail.findAll = async options => {
+        assert.equal(options.include[0].association, 'productDetailSize');
+        assert.equal(options.include[0].required, false);
+        return f.details.map(row => ({ get: () => ({
+            ...row, productDetailSize: f.sizes.filter(size => size.productdetailId === row.id),
+        }) }));
+    };
     let stockReads = 0;
     let onHand = 10;
     f.db.sequelize = { async query(_sql, options) {

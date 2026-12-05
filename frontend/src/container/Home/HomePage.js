@@ -1,11 +1,11 @@
 import { getUser } from '../../utils/token';
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import HomeBanner from '../../component/HomeFeature/HomeBanner';
 import MainFeature from '../../component/HomeFeature/MainFeature';
 import ProductFeature from '../../component/HomeFeature/ProductFeature';
 import NewProductFeature from '../../component/HomeFeature/NewProductFeature';
 import HomeBlog from '../../component/HomeFeature/HomeBlog';
-import { getAllBanner, getProductFeatureService, getProductNewService, getNewBlog, getProductRecommendService } from '../../services/userService';
+import { getHomeBanners, getProductFeatureService, getProductNewService, getNewBlog, getProductRecommendService } from '../../services/userService';
 import './HomePage.scss';
 
 const initialCollection = { data: [], loading: true, error: '' };
@@ -19,6 +19,7 @@ function HomePage() {
     const [recommendations, setRecommendations] = useState({ data: [], loading: false, error: '' });
     const [blogs, setBlogs] = useState([]);
     const [banners, setBanners] = useState([]);
+    const blogSection = useRef(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -34,6 +35,11 @@ function HomePage() {
                 if (!cancelled) update({ data: [], loading: false, error: 'load-failed' });
             }
         };
+        getHomeBanners({ signal: controller.signal })
+            .then((response) => {
+                if (!cancelled && response?.errCode === 0) setBanners(response.data || []);
+            })
+            .catch(() => {});
         loadCollection(getProductFeatureService(6, { signal: controller.signal }), setFeatured);
         loadCollection(getProductNewService(8, { signal: controller.signal }), setNewProducts);
 
@@ -43,18 +49,30 @@ function HomePage() {
             loadCollection(getProductRecommendService({ limit: 20, userId: user.id, signal: controller.signal }), setRecommendations);
         }
 
-        getAllBanner({ limit: 6, offset: 0, keyword: '', signal: controller.signal })
-            .then((response) => {
-                if (!cancelled && response?.errCode === 0) setBanners(response.data || []);
-            })
-            .catch(() => {});
-        getNewBlog(3, { signal: controller.signal })
-            .then((response) => {
-                if (!cancelled && response?.errCode === 0) setBlogs(response.data || []);
-            })
-            .catch(() => {});
         window.scrollTo(0, 0);
         return () => { cancelled = true; controller.abort(); };
+    }, []);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const loadBlogs = () => getNewBlog(3, { signal: controller.signal })
+            .then((response) => {
+                if (!controller.signal.aborted && response?.errCode === 0) setBlogs(response.data || []);
+            })
+            .catch(() => {});
+        let observer;
+        if (window.IntersectionObserver) {
+            observer = new IntersectionObserver(([entry]) => {
+                if (entry.isIntersecting) {
+                    observer.disconnect();
+                    loadBlogs();
+                }
+            }, { rootMargin: '600px' });
+            observer.observe(blogSection.current);
+        } else {
+            loadBlogs();
+        }
+        return () => { observer?.disconnect(); controller.abort(); };
     }, []);
 
     const firstBanner = banners[0];
@@ -83,7 +101,7 @@ function HomePage() {
                 description="Cập nhật phong cách với những sản phẩm mới nhất tại cửa hàng."
                 {...newProducts}
             />
-            {!!blogs.length && <HomeBlog data={blogs} />}
+            <div ref={blogSection}>{!!blogs.length && <HomeBlog data={blogs} />}</div>
         </main>
     );
 }

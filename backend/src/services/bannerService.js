@@ -64,11 +64,13 @@ function createBannerReadService(models) {
                 filter.offset = Math.max(0, parseInt(data.offset, 10) || 0);
             }
             if (typeof data.keyword === 'string' && data.keyword.trim()) filter.where.name = { [Op.substring]: data.keyword.trim() };
-            const result = await models.Banner.findAndCountAll(filter);
+            const result = data.includeCount === 'false'
+                ? { rows: await models.Banner.findAll(filter) }
+                : await models.Banner.findAndCountAll(filter);
             return {
                 errCode: 0,
                 data: result.rows.map(row => ({ ...row, image: contentImageUrl(row, 'banner', 'banner') })),
-                count: result.count,
+                ...(result.count !== undefined && { count: result.count }),
             };
         },
     };

@@ -2,6 +2,27 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCatalogService } = require('../src/services/catalogService');
 const { catalogDb } = require('./helpers/catalog-db.cjs');
+const { sendPublicCollection } = require('../src/utils/publicCollection');
+
+test('only successful anonymous homepage collections opt into shared caching', () => {
+    for (const [token, errCode, expected] of [
+        ['', 0, 'public, max-age=15, s-maxage=30'],
+        ['Bearer test', 0, 'private, no-store'],
+        ['', -1, 'private, no-store'],
+    ]) {
+        const headers = {};
+        const res = {
+            vary: key => { headers.Vary = key; },
+            set: (key, value) => { headers[key] = value; },
+            status: () => res,
+            json: result => result,
+        };
+        const result = { errCode, data: [] };
+        assert.equal(sendPublicCollection({ get: () => token }, res, result), result);
+        assert.equal(headers.Vary, 'Authorization');
+        assert.equal(headers['Cache-Control'], expected);
+    }
+});
 
 function serviceWith({ products, recommendationIds = [] }) {
     const { db, queries } = catalogDb({
