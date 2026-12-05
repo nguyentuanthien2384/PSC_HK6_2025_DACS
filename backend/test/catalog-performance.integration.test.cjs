@@ -19,6 +19,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
 
     function scopedDatabase(transaction, sql) {
         const scoped = { ...db };
+        scoped.sequelize = { query: (statement, options) => db.sequelize.query(statement, { ...options, transaction, logging: statement => sql.push(statement) }) };
         for (const name of ['Product', 'ProductDetail', 'ProductDetailSize', 'ProductImage', 'ReceiptDetail', 'OrderDetail', 'OrderProduct', 'PaymentSession', 'InventoryAdjustment', 'StockMovement']) {
             scoped[name] = Object.fromEntries(['findAll', 'findAndCountAll', 'count', 'sum'].map(method => [method, (...args) => {
                 const options = args.at(-1);
@@ -94,7 +95,7 @@ if (process.env.RUN_DB_TESTS !== 'true') {
             const sql = [], scoped = scopedDatabase(transaction, sql);
             const actual = await catalogStocks(scoped, [first.id, second.id]);
             assert.deepEqual([...actual], [[first.id, 4], [second.id, 0]]);
-            assert.equal(sql.length, 6);
+            assert.equal(sql.length, 2);
             const commerce = createCommerceService(scoped);
             assert.equal(actual.get(first.id), await commerce.availableStock(first.id, transaction));
             assert.equal(actual.get(second.id), await commerce.availableStock(second.id, transaction));

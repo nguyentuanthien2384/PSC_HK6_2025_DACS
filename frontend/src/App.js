@@ -6,14 +6,14 @@ import TopMenu from "./container/Header/TopMenu";
 import RequireAuth from "./component/RequireAuth";
 import RouteScrollReset from "./component/RouteScrollReset";
 import RoutePreload from "./component/RoutePreload";
+import DetailProductRoute from "./container/DetailProduct/DetailProductRoute";
 import { lazyPage } from "./utils/lazyPage";
-import { getAllBanner, getAllProductUser, getProductFeatureService, getProductNewService } from "./services/userService";
+import { getAllBanner, getAllProductUser, getDetailProductByIdService, getProductFeatureService, getProductNewService } from "./services/userService";
 import { PAGINATION } from "./utils/constant";
 import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 
 const HomePage = lazyPage(() => import("./container/Home/HomePage"));
 const ShopPage = lazyPage(() => import("./container/Shop/ShopPage"));
-const DetailProductPage = lazyPage(() => import("./container/DetailProduct/DetailProductPage"));
 const ShopCartPage = lazyPage(() => import("./container/ShopCart/ShopCartPage"));
 const LoginWebPage = lazyPage(() => import("./container/Login/LoginWebPage"));
 const OrderHomePage = lazyPage(() => import("./container/Order/OrderHomePage"));
@@ -34,7 +34,7 @@ const AboutPage = lazyPage(() => import("./container/About/AboutPage"));
 const shoppingPages = {
     '/': HomePage,
     '/shop': ShopPage,
-    '/detail-product/': DetailProductPage,
+    '/detail-product/': DetailProductRoute,
     '/blog': BlogPage,
     '/blog-detail/': DetailBlog,
     '/voucher': VoucherHomePage,
@@ -45,6 +45,7 @@ const shoppingPages = {
 // consumes this short-lived preload through the same request helper.
 export function preloadInitialStorefront(pathname) {
     const path = pathname.replace(/\/+$/, '') || '/';
+    const productId = /^\/detail-product\/(\d+)$/i.exec(path)?.[1];
     if (path === '/') {
         Promise.allSettled([
             HomePage.preload(),
@@ -59,6 +60,11 @@ export function preloadInitialStorefront(pathname) {
                 limit: PAGINATION.pagerow, offset: 0, sortPrice: '', sortName: '',
                 categoryId: '', brandId: '', keyword: '', preload: true,
             }),
+        ]);
+    } else if (productId) {
+        Promise.allSettled([
+            DetailProductRoute.preload(),
+            getDetailProductByIdService(productId, { preload: true }),
         ]);
     }
 }
@@ -163,7 +169,7 @@ function App() {
                     element={
                         <>
                             <Header />
-                            <DetailProductPage />
+                            <DetailProductRoute />
                             <Footer />
                         </>
                     }

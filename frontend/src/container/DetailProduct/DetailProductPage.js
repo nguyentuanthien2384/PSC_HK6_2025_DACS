@@ -1,49 +1,33 @@
 import { getUser } from '../../utils/token';
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { getDetailProductByIdService, getProductRecommendService } from '../../services/userService';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { getProductRecommendService } from '../../services/userService';
 import InfoDetailProduct from '../../component/Product/InfoDetailProduct';
 import ProfileProduct from '../../component/Product/ProfileProduct';
-import DescriptionProduct from '../../component/Product/DescriptionProduct';
-import ProductFeature from '../../component/HomeFeature/ProductFeature';
-import ReviewProduct from '../../component/Product/ReviewProduct';
+import PageLoadBoundary from '../../component/PageLoadBoundary';
 import './DetailProductPage.scss';
 
+const DescriptionProduct = lazy(() => import('../../component/Product/DescriptionProduct'));
+const ProductFeature = lazy(() => import('../../component/HomeFeature/ProductFeature'));
+const ReviewProduct = lazy(() => import('../../component/Product/ReviewProduct'));
 const tabs = [{ key: 'description', label: 'Mô tả sản phẩm' }, { key: 'specifications', label: 'Thông số chi tiết' }, { key: 'reviews', label: 'Đánh giá' }];
 
-function DetailProductPage() {
-    const { id } = useParams();
-    const [productResult, setProductResult] = useState({ id: null, product: null, error: '' });
-    const product = productResult.id === id ? productResult.product : null;
+function DetailProductPage({ id, product, loadError, onRetry }) {
     const [selectedSize, setSelectedSize] = useState({});
-    const [user, setUser] = useState(null);
+    const userId = getUser()?.id;
     const [recommendations, setRecommendations] = useState([]);
-    const loadError = productResult.id === id ? productResult.error : '';
     const [activeTab, setActiveTab] = useState('description');
-    const [retry, setRetry] = useState(0);
 
     useEffect(() => {
-        let active = true;
+        if (!product || !userId) return;
         const controller = new AbortController();
-        const account = getUser();
-        setUser(account);
-        setProductResult({ id, product: null, error: '' });
-        setSelectedSize({});
-        setActiveTab('description');
-        setRecommendations([]);
-        window.scrollTo(0, 0);
-        getDetailProductByIdService(id, { signal: controller.signal }).then((response) => {
-            if (!active) return;
-            if (response?.errCode !== 0 || !response.data) throw new Error(response?.errMessage || 'Không tìm thấy sản phẩm.');
-            setProductResult({ id, product: response.data, error: '' });
-        }).catch((error) => { if (active) setProductResult({ id, product: null, error: error.message }); });
-        if (account) {
-            getProductRecommendService({ limit: 12, userId: account.id, signal: controller.signal })
-                .then((response) => { if (active && response?.errCode === 0) setRecommendations((response.data || []).filter((item) => String(item.id) !== String(id))); })
-                .catch(() => {});
-        }
-        return () => { active = false; controller.abort(); };
-    }, [id, retry]);
+        getProductRecommendService({ limit: 12, userId, signal: controller.signal }).then((response) => {
+            if (!controller.signal.aborted && response?.errCode === 0) {
+                setRecommendations((response.data || []).filter((item) => String(item.id) !== id));
+            }
+        }).catch(() => {});
+        return () => controller.abort();
+    }, [id, product, userId]);
 
     const moveTabFocus = (event, index) => {
         let next;
@@ -66,12 +50,12 @@ function DetailProductPage() {
                     {product && <><span aria-hidden="true">/</span><span aria-current="page">{product.name}</span></>}
                 </nav>
                 {loadError ? (
-                    <div className="product-detail-page__state" role="alert"><h1>Chưa thể hiển thị sản phẩm</h1><p>{loadError}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button><Link to="/shop">Quay lại cửa hàng</Link></div>
+                    <div className="product-detail-page__state" role="alert"><h1>Chưa thể hiển thị sản phẩm</h1><p>{loadError}</p><button type="button" onClick={onRetry}>Thử lại</button><Link to="/shop">Quay lại cửa hàng</Link></div>
                 ) : !product ? (
                     <div className="product-detail-page__state" role="status"><p>Đang tải thông tin sản phẩm…</p><div className="product-detail-page__skeleton" aria-hidden="true" /></div>
                 ) : (
                     <>
-                        <InfoDetailProduct userId={user?.id} dataProduct={product} sendDataFromInforDetail={setSelectedSize} />
+                        <InfoDetailProduct userId={userId} dataProduct={product} sendDataFromInforDetail={setSelectedSize} />
                         <section id="product-details" className="product-detail-page__details" aria-label="Thông tin chi tiết sản phẩm">
                             <div className="product-detail-page__tabs" role="tablist" aria-label="Thông tin sản phẩm">
                                 {tabs.map((tab, index) => (
@@ -80,16 +64,24 @@ function DetailProductPage() {
                             </div>
                             {tabs.map((tab) => (
                                 <div key={tab.key} role="tabpanel" id={`product-panel-${tab.key}`} aria-labelledby={`product-tab-${tab.key}`} hidden={activeTab !== tab.key} tabIndex={0} className="product-detail-page__panel">
-                                    {tab.key === 'description' && <DescriptionProduct data={product.contentHTML} markdown={product.contentMarkdown} />}
+                                    {tab.key === 'description' && activeTab === 'description' &&
+                                        <PageLoadBoundary as="div"><Suspense fallback={<p role="status">Đang tải mô tả…</p>}>
+                                            <DescriptionProduct data={product.contentHTML} markdown={product.contentMarkdown} />
+                                        </Suspense></PageLoadBoundary>}
                                     {tab.key === 'specifications' && <ProfileProduct product={product} data={selectedSize} />}
-                                    {tab.key === 'reviews' && activeTab === 'reviews' && <ReviewProduct productId={id} userId={user?.id} />}
+                                    {tab.key === 'reviews' && activeTab === 'reviews' &&
+                                        <PageLoadBoundary as="div"><Suspense fallback={<p role="status">Đang tải đánh giá…</p>}>
+                                            <ReviewProduct productId={id} userId={userId} />
+                                        </Suspense></PageLoadBoundary>}
                                 </div>
                             ))}
                         </section>
                     </>
                 )}
             </div>
-            {product && !!recommendations.length && <ProductFeature title="Có thể bạn quan tâm" eyebrow="Khám phá thêm" data={recommendations} />}
+            {product && !!recommendations.length && <PageLoadBoundary as="div"><Suspense fallback={null}>
+                <ProductFeature title="Có thể bạn quan tâm" eyebrow="Khám phá thêm" data={recommendations} />
+            </Suspense></PageLoadBoundary>}
         </main>
     );
 }

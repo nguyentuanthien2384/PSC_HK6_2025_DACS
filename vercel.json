@@ -11,6 +11,17 @@
       "maxDuration": 60
     }
   },
+  "headers": [
+    {
+      "source": "/static/:kind(js|css|media)/:file([a-zA-Z0-9_.~-]+\\.[a-f0-9]{8,}(?:\\.chunk)?\\.[a-zA-Z0-9]+)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api",

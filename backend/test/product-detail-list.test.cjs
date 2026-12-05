@@ -140,18 +140,31 @@ test('public details keep live price, stock and gallery metadata while counting 
     const f = fixture(2);
     const product = { id: 1, name: 'Current product', statusId: 'S1', view: 5 };
     const views = [];
+    let releaseView;
+    const pendingView = new Promise(resolve => { releaseView = resolve; });
     f.db.Product = {
         async findOne() { return { ...product }; },
-        async update(values, options) { views.push({ values, options }); },
+        async update(values, options) {
+            views.push({ values, options });
+            if (views.length === 1) await pendingView;
+        },
     };
     f.db.ProductDetail.findAll = async () => f.details.map(row => ({ ...row }));
+    let stockReads = 0;
     let onHand = 10;
-    f.db.ReceiptDetail = { async findAll() { return f.sizes.map(row => ({ productDetailSizeId: row.id, quantity: onHand })); } };
-    f.db.OrderDetail = { async findAll() { return [{ productId: f.sizes[0].id, orderId: 1, quantity: 2 }]; } };
-    f.db.OrderProduct = { async findAll() { return [{ id: 1 }]; } };
+    f.db.sequelize = { async query(_sql, options) {
+        stockReads++;
+        assert.deepEqual(options.replacements.ids, f.sizes.map(row => row.id));
+        return f.sizes.map((row, index) => ({ variantId: row.id, quantity: index === 0 ? onHand - 2 : onHand }));
+    } };
     f.db.PaymentSession = { async findAll() { return [{ checkoutData: JSON.stringify({ lines: [{ productId: f.sizes[0].id, quantity: 3 }] }) }]; } };
     const service = loadService(f.db);
-    const first = await service.getDetailProductById(1);
+    const firstRead = service.getDetailProductById(1);
+    await new Promise(resolve => setImmediate(resolve));
+    const readsWhileViewPending = stockReads;
+    releaseView();
+    const first = await firstRead;
+    assert.equal(readsWhileViewPending, 1, 'stock should load while the view increment is pending');
     assert.equal(first.errCode, 0);
     assert.equal(first.data.productDetail[0].discountPrice, 100000);
     assert.deepEqual(first.data.productDetail.map(row => row.productDetailSize[0].stock), [5, 10]);

@@ -13,6 +13,13 @@ process.env.CRON_SECRET = 'local-cron-smoke-test-secret-not-real';
 process.env.DB_SSL = 'true';
 process.env.DB_SSL_REJECT_UNAUTHORIZED = 'true';
 process.env.DB_SSL_CA = 'certificate-line-one\\ncertificate-line-two';
+process.env.ZALOPAY_MODE = 'sandbox';
+process.env.ZALOPAY_DOMAIN = 'https://sb-openapi.zalopay.vn';
+process.env.ZALOPAY_APPID = '12345';
+process.env.ZALOPAY_KEY1 = 'vercel-smoke-fixture-key1';
+process.env.ZALOPAY_KEY2 = 'vercel-smoke-fixture-key2';
+process.env.ZALOPAY_CALLBACK_URL = 'https://psc-demo.example/api/payments/zalopay/callback';
+delete process.env.ZALOPAY_APP_ID;
 delete process.env.URL_REACT;
 delete process.env.CORS_ORIGINS;
 delete process.env.DB_POOL_MAX;
@@ -45,7 +52,9 @@ test('Vercel entry serves API health and payment methods from the production ori
     assert.equal((await health.json()).database, 'connected');
     const response = await fetch(base + '/api/payment-methods');
     assert.equal(response.status, 200);
-    assert.equal(typeof (await response.json()).data.vnpay, 'boolean');
+    const { data } = await response.json();
+    assert.equal(typeof data.vnpay, 'boolean');
+    assert.equal(data.zalopay, true);
 });
 
 test('compiled entry starts without loading Babel', { skip: !compiled }, () => {

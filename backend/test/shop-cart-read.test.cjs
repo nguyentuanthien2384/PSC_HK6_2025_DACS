@@ -38,12 +38,11 @@ function fixture(sizeCount) {
         ProductDetail: model('detail', [{ id: 21, productId: 41, description: 'long text', nameDetail: 'Blue', discountPrice: '24000' }]),
         Product: model('product', [{ id: 41, name: 'Shirt', statusId: 'S1', contentHTML: 'long HTML', contentMarkdown: 'long Markdown' }]),
         ProductImage: model('image', [{ id: 31, productdetailId: 21, imageVersion: 'a'.repeat(64), image: Buffer.alloc(16_384) }]),
-        ReceiptDetail: model('receipt', sizes.map(size => ({ productDetailSizeId: size.id, quantity: '7' }))),
-        OrderDetail: model('sale', [{ productId: 11, orderId: 1, quantity: '2' }, { productId: 11, orderId: 2, quantity: '10' }]),
-        OrderProduct: model('active order', [{ id: 1 }]),
+        sequelize: { async query(_sql, query) {
+            reads.push({ name: 'stock', query });
+            return sizes.map(size => ({ variantId: size.id, quantity: size.id === 11 ? '5' : '7' }));
+        } },
         PaymentSession: model('reservation', [{ checkoutData: '{"lines":[{"productId":11,"quantity":1}]}' }]),
-        InventoryAdjustment: model('return', [{ productDetailSizeId: 11, quantity: '1' }]),
-        StockMovement: model('adjustment', [{ productDetailSizeId: 11, quantity: '-1' }]),
     };
     return { db, reads };
 }
@@ -54,7 +53,7 @@ test('cart uses the same number of reads for one or thirty lines and sends cache
         const response = await loadService(db).getAllShopCartByUserId(7);
         assert.equal(response.errCode, 0);
         assert.equal(response.data.length, sizeCount);
-        assert.equal(reads.length, 11);
+        assert.equal(reads.length, 7);
         assert.deepEqual(reads[0].query.where, { userId: 7, statusId: 0 });
         assert.equal(reads.find(({ name }) => name === 'size').query.where.id[Op.in].length, sizeCount);
         assert.deepEqual(reads.find(({ name }) => name === 'detail').query.where.id[Op.in], [21]);

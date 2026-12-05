@@ -100,8 +100,8 @@ const handleBanProductService = (data) => {
 const handleActiveProductService = (data) => {
     return axios.post(`/api/active-product`, data)
 }
-const getDetailProductByIdService = (id, { signal } = {}) => {
-    return readCatalog(`/api/get-detail-product-by-id`, { signal, params: { id: id } })
+const getDetailProductByIdService = (id, { signal, preload } = {}) => {
+    return readCatalog('/api/get-detail-product-by-id', { signal, preload, params: { id } })
 }
 const UpdateProductService = (data) => {
     return axios.put(`/api/update-product`, data)
