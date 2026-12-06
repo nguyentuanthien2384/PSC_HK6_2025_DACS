@@ -150,7 +150,7 @@ Seeder demo chạy trên môi trường phát triển, dùng transaction và có
 - **Thanh toán** · COD chạy với cấu hình local cơ bản. VNPay và ZaloPay cần thông tin merchant. Đăng ký IPN hoặc callback HTTPS để thử quy trình xác nhận tiền và đối soát từ cổng. [Hướng dẫn thanh toán sandbox](PAYMENT_SETUP.md)
 - **Vận chuyển** · Có thể dùng shipper cửa hàng. Tạo vận đơn, đồng bộ trạng thái và nhận webhook GHN/GHTK cần cấu hình tài khoản hãng. [Biến môi trường vận chuyển](backend/.env.example)
 - **Email** · Xác thực địa chỉ và đặt lại mật khẩu cần SMTP. Đặt `URL_REACT` về đúng địa chỉ cửa hàng để email dẫn đến đúng trang. [Biến môi trường email](backend/.env.example)
-- **Vercel** · Frontend và API có thể dùng chung tên miền, với MySQL kết nối riêng. Chat Socket.IO thời gian thực cần backend chạy lâu dài. [Hướng dẫn triển khai Vercel](DEPLOY_VERCEL.md)
+- **Vercel** · Frontend và API có thể dùng chung tên miền, với MySQL kết nối riêng. Khách hàng và quản trị gửi tin qua HTTP, trang chat tự cập nhật mỗi 5 giây khi đang mở. [Hướng dẫn triển khai Vercel](DEPLOY_VERCEL.md)
 - **Catalog có nguồn** · Có quy trình kiểm tra và nhập thêm sản phẩm tham khảo, kèm ảnh và nguồn đối chiếu. [Hướng dẫn nhập catalog](backend/scripts/catalog/README.md)
 
 ## Kiểm thử

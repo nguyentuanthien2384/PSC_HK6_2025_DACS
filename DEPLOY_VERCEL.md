@@ -45,4 +45,4 @@ npm run test:vercel
 npm run build:vercel
 ```
 
-Frontend trên Vercel gửi API về cùng domain. Lệnh `npm start` dùng cho phát triển local. Bản Vercel phục vụ API HTTP, còn chat Socket.IO thời gian thực cần một máy chủ chạy lâu dài. Vercel Functions giới hạn mỗi request body ở 4,5 MB. [Giới hạn Vercel Functions](https://vercel.com/docs/functions/limitations)
+Frontend trên Vercel gửi API về cùng domain. Chat khách hàng và quản trị gửi tin qua HTTP và kiểm tra tin mới mỗi 5 giây khi trang đang hiển thị. Khi chạy local bằng `npm start`, Socket.IO báo tin mới ngay khi có thay đổi. Vercel Functions giới hạn mỗi request body ở 4,5 MB. [Giới hạn Vercel Functions](https://vercel.com/docs/functions/limitations)

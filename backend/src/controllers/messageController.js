@@ -15,6 +15,12 @@ module.exports = {
     return result;
   }),
   loadMessage: respond(req => service.loadMessage(req.query, req.user)),
-  listRoomOfUser: respond(req => service.listRoomOfUser(req.query.userId, req.user)),
-  listRoomOfAdmin: respond(req => service.listRoomOfAdmin(req.user)),
+  listRoomOfUser: respond(async req => ({
+    ...await service.listRoomOfUser(req.query.userId, req.user, req.query.preview === 'true'),
+    socketAvailable: Boolean(req.app.get('io')),
+  })),
+  listRoomOfAdmin: respond(async req => ({
+    ...await service.listRoomOfAdmin(req.user, req.query.preview === 'true'),
+    socketAvailable: Boolean(req.app.get('io')),
+  })),
 };

@@ -1,80 +1,32 @@
-import { getToken, getUser } from "../../utils/token";
-import React, { useEffect, useState, useRef } from "react";
-import { toast } from "react-toastify";
-import { API_BASE_URL } from "../../axios";
-import ChatWindow from "./ChatWindow";
-import MessageDisscution from "./MessageDisscution";
-import "./MessagePage.scss";
-import { createNewRoom, listRoomOfUser } from "../../services/userService";
-import socketIOClient from "socket.io-client";
+import React, { useEffect, useState } from 'react';
+import { getUser } from '../../utils/token';
+import ChatWindow from './ChatWindow';
+import MessageDisscution from './MessageDisscution';
+import useChatRooms from './useChatRooms';
+import './MessagePage.scss';
 
-function MessagePage(props) {
-    const [dataRoom, setdataRoom] = useState([]);
-    const [selectedRoom, setselectedRoom] = useState("");
-    const [dataUser, setdataUser] = useState({});
-    const host = API_BASE_URL;
-    const socketRef = useRef();
-    const [id, setId] = useState();
+function Inbox({ userId, isAdmin }) {
+    const { rooms, error, refreshRooms, markRoomRead } = useChatRooms(userId, isAdmin);
+    const [selectedId, selectRoom] = useState(null);
+    const selected = rooms.find(room => room.id === selectedId) || (!isAdmin && rooms.length === 1 ? rooms[0] : null);
+    const roomId = selected?.id;
     useEffect(() => {
-        socketRef.current = socketIOClient.connect(host, { auth: { token: getToken() } });
-        socketRef.current.on("connect_error", () => toast.error("Không thể kết nối hỗ trợ trực tuyến"));
-        const userData = getUser();
-        setdataUser(userData);
-        let createRoom = async () => {
-            let res = await createNewRoom({
-                userId1: userData.id,
-            });
-            if (res?.errCode !== 0) throw new Error(res.errMessage || "Không thể tạo phòng hỗ trợ");
-            await fetchListRoom(userData.id);
-        };
-        if (userData) {
-            socketRef.current.on("getId", (data) => {
-                setId(data);
-            }); // phần này đơn giản để gán id cho mỗi phiên kết nối vào page. Mục đích chính là để phân biệt đoạn nào là của mình đang chat.
-            createRoom().catch((error) => toast.error(error.message));
+        if (roomId != null) selectRoom(roomId);
+    }, [roomId]);
 
-            socketRef.current.on("sendDataServer", (dataGot) => {
-                fetchListRoom(userData.id).catch((error) => toast.error(error.message));
-            });
-            socketRef.current.on("loadRoomServer", (dataGot) => {
-                fetchListRoom(userData.id).catch((error) => toast.error(error.message));
-            });
-            return () => {
-                socketRef.current.disconnect();
-            };
-        }
-        return () => socketRef.current?.disconnect();
-    }, []);
-    let handleClickRoom = (roomId) => {
-        socketRef.current.emit("loadRoomClient");
-        setselectedRoom(roomId);
-    };
-    let fetchListRoom = async (userId) => {
-        let res = await listRoomOfUser(userId);
-        if (res && res.errCode == 0) {
-            setdataRoom(res.data);
-        }
-    };
     return (
         <div className="container">
             <div className="ks-page-content">
+                {error && <div role="alert">{error} <button type="button" onClick={refreshRooms}>Thử lại</button></div>}
                 <div className="ks-page-content-body">
                     <div className="ks-messenger">
-                        <MessageDisscution
-                            userId={dataUser.id}
-                            isAdmin={false}
-                            handleClickRoom={handleClickRoom}
-                            data={dataRoom}
-                        />
-                        {selectedRoom ? (
-                            <ChatWindow
-                                userId={dataUser.id}
-                                roomId={selectedRoom}
-                            />
+                        <MessageDisscution isAdmin={isAdmin} userId={userId} handleClickRoom={selectRoom} data={rooms} selectedId={roomId} />
+                        {selected ? (
+                            <ChatWindow userId={userId} roomId={selected.id} latestMessageId={selected.lastMessage?.id}
+                                member={isAdmin || String(selected.userTwo) === String(userId) ? selected.userOneData : selected.userTwoData}
+                                onSent={refreshRooms} onRead={markRoomRead} />
                         ) : (
-                            <div>
-                                <span className="title">Chưa chọn phòng</span>
-                            </div>
+                            <span className="title">Chưa chọn phòng</span>
                         )}
                     </div>
                 </div>
@@ -83,4 +35,7 @@ function MessagePage(props) {
     );
 }
 
-export default MessagePage;
+export default function MessagePage({ isAdmin = false }) {
+    const userId = getUser()?.id;
+    return <Inbox key={`${userId}-${isAdmin}`} userId={userId} isAdmin={isAdmin} />;
+}

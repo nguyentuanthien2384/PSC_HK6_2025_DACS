@@ -236,7 +236,9 @@ if (!enabled) {
   });
   test('chat rooms are idempotent and outsiders cannot read or impersonate their participants', async () => {
     const f = await fixture();
-    const room = await call('/api/create-new-room', { token: f.buyer.token, method: 'POST', body: { userId1: f.other.id } });
+    const [room, concurrent] = await Promise.all([1, 2].map(() =>
+      call('/api/create-new-room', { token: f.buyer.token, method: 'POST', body: { userId1: f.other.id } })));
+    assert.equal(concurrent.data.id, room.data.id);
     assert.equal(room.errCode, 0); assert.equal(room.data.userOne, f.buyer.id);
     const repeat = await call('/api/create-new-room', { token: f.buyer.token, method: 'POST', body: {} });
     assert.equal(repeat.data.id, room.data.id);
@@ -246,6 +248,20 @@ if (!enabled) {
     assert.equal(denied.status, 403);
     const messages = await call(`/api/load-message?roomId=${room.data.id}`, { token: f.buyer.token });
     assert.equal(messages.data[0].userData.password, undefined); assert.equal(messages.data[0].userData.usertoken, undefined);
+    const inbox = await call('/api/list-room-of-admin?preview=true', { token: f.admin.token });
+    assert.equal(inbox.socketAvailable, true);
+    const preview = inbox.data.find(item => item.id === room.data.id);
+    assert.equal(preview.lastMessage.id, message.data.id);
+    assert.equal(preview.unreadCount, 1); assert.equal(preview.messageData, undefined);
+    await call(`/api/load-message?roomId=${room.data.id}`, { token: f.admin.token });
+    const reply = await call('/api/send-message', { token: f.admin.token, method: 'POST', body: { roomId: room.data.id, text: 'Shop đã nhận' } });
+    const customer = await call('/api/list-room-of-user?preview=true', { token: f.buyer.token });
+    assert.equal(customer.data.length, 1);
+    assert.equal(customer.data[0].lastMessage.id, reply.data.id);
+    assert.equal(customer.data[0].unreadCount, 1);
+    await call(`/api/load-message?roomId=${room.data.id}`, { token: f.buyer.token });
+    const read = await call('/api/list-room-of-user?preview=true', { token: f.buyer.token });
+    assert.equal(read.data[0].unreadCount, 0);
   });
   test('optional unconfigured ZaloPay and SMTP return actionable errors', async () => {
     const f = await fixture(); await add(f);

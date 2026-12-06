@@ -335,16 +335,16 @@ const createNewRoom = (data) => {
 const sendMessage = (data) => {
     return axios.post(`/api/send-message`, data)
 }
-const loadMessage = (roomId, userId) => {
-    return axios.get(`/api/load-message`, { params: { roomId: roomId, userId: userId } })
+const loadMessage = (roomId, userId, signal) => {
+    return axios.get(`/api/load-message`, { params: { roomId, userId }, signal })
 
 }
-const listRoomOfUser = (userId) => {
-    return axios.get(`/api/list-room-of-user`, { params: { userId: userId } })
+const listRoomOfUser = (userId, signal) => {
+    return axios.get(`/api/list-room-of-user`, { params: { userId, preview: true }, signal })
 
 }
-const listRoomOfAdmin = () => {
-    return axios.get(`/api/list-room-of-admin`)
+const listRoomOfAdmin = (signal) => {
+    return axios.get(`/api/list-room-of-admin`, { params: { preview: true }, signal })
 
 }
 //========================COMMENT=======================

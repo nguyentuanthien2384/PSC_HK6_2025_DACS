@@ -1,136 +1,47 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from "react-router-dom";
+import React, { useState } from 'react';
 import moment from 'moment';
-function MessageDisscution(props) {
-  const [dataRoom, setdataRoom] = useState([])
-  const [textSearch,settextSearch] = useState('')
-  var count 
-  useEffect(()=>{
-    if(props.data){
-      loadRoom(props.data)
-    }
-  },[props.data])
-  let handleClickRoom = (roomId) =>{
-    
-    props.handleClickRoom(roomId)
-  
-   
-  }
-  let loadRoom = async(data) =>{
-    data =data.sort((a,b) => {
-      let count1 = 0;
-      let count2 = 0;
-      a.messageData.forEach((item) =>{
-        if(item.unRead === 1) count1 = count1 +1;
-      })
-      b.messageData.forEach((item) =>{
-        if(item.unRead === 1) count2 = count2 +1;
-      })
-      return count2 -count1;
-    })
-    setdataRoom(data)
-  }
-  let handleOnchangeSearch = (e) =>{
-    settextSearch(e.target.value)
-  }
-  let handleSearchRoom = (roomList) => {
-    dataRoom.forEach((item) => {
-      let name = ''
-      if(props.isAdmin === true){
-        name = item.userOneData.firstName + " "+item.userOneData.lastName
-      }else{
-        name = item.userTwoData.firstName + " "+item.userTwoData.lastName
-      }
-     
-        if (name.toLowerCase().indexOf(textSearch.toLowerCase()) !== -1) {
-          roomList.push(item)
-        }
-    })
-}
-let roomList = []
-handleSearchRoom(roomList)
-    return (
 
-        <div className="ks-discussions">
+export default function MessageDisscution({ data, selectedId, isAdmin, userId, handleClickRoom }) {
+    const [search, setSearch] = useState('');
+    const rooms = data.map(room => {
+        const member = isAdmin || String(room.userTwo) === String(userId) ? room.userOneData : room.userTwoData;
+        const name = [member?.firstName, member?.lastName].filter(Boolean).join(' ') || 'Cuộc trò chuyện';
+        return { room, member, name };
+    }).filter(({ name }) => name.toLowerCase().includes(search.trim().toLowerCase()))
+        .sort((a, b) => b.room.unreadCount - a.room.unreadCount ||
+            (b.room.lastMessage?.createdAt || '').localeCompare(a.room.lastMessage?.createdAt || ''));
+
+    return <div className="ks-discussions">
         <div className="ks-search">
-          <div className="input-icon icon-right icon icon-lg icon-color-primary">
-            <input onChange={(e) => handleOnchangeSearch(e)} value={textSearch} id="input-group-icon-text" type="text" className="form-control" placeholder="Tìm kiếm theo tên" />
-            <span className="icon-addon">
-              <span className="la la-search" />
-            </span>
-          </div>
-        </div>
-        <div className="ks-body ks-scrollable jspScrollable" data-auto-height tabIndex={0}>
-          <div className="jspContainer">
-            <div className="jspPane">
-              <ul className="ks-items">
-              
-                
-             {roomList && roomList.length > 0 && 
-              roomList.map((item,index) =>{
-                let userData = {}
-                count = 0
-                props.isAdmin === true ? (userData=item.userOneData) : (userData=item.userTwoData)
-                item.messageData.forEach(element => {
-                  if(element.unRead ===1 && element.userId !== props.userId)
-                  count = count +1;
-                });
-                return(
-                  <li onClick={() => handleClickRoom(item.id)} key={index} className="ks-item">
-                  <a href="#">
-                    <span className="ks-avatar">
-                      {userData && userData.image ? (
-                        <img
-                          src={userData.image}
-                          width={36}
-                          height={36}
-                          alt={userData.firstName || 'Avatar'}
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                            if (e.currentTarget.nextElementSibling) {
-                              e.currentTarget.nextElementSibling.style.display = 'inline';
-                            }
-                          }}
-                        />
-                      ) : null}
-                      <span style={{ display: userData && userData.image ? 'none' : 'inline' }}>
-                        {[userData?.firstName, userData?.lastName].filter(Boolean).map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'U'}
-                      </span>
-                      <span className="badge badge-pill badge-danger ks-badge ks-notify">{count && count > 0 ? count : ''}</span>
-                    </span>
-                    <div className="ks-body">
-                      <div className="ks-name">
-                        {userData.firstName +" "+userData.lastName}
-                        <span className="ks-datetime">{item.messageData && item.messageData.length > 0 ? moment(item.messageData[item.messageData.length-1].createdAt).fromNow():''}</span>
-                      </div>
-                      <div className="ks-message">{item.messageData && item.messageData.length > 0 ? item.messageData[item.messageData.length-1].text :'Chưa có tin nhắn'}</div>
-                    </div>
-                  </a>
-                </li>
-                )
-              })
-             }
-              
-             
-           
-                
-              </ul>
+            <div className="input-icon icon-right icon icon-lg icon-color-primary">
+                <input onChange={e => setSearch(e.target.value)} value={search} type="search" className="form-control" aria-label="Tìm kiếm theo tên" placeholder="Tìm kiếm theo tên" />
             </div>
-            <div className="jspVerticalBar">
-              <div className="jspCap jspCapTop" />
-              <div className="jspTrack" style={{height: '550px'}}>
-                <div className="jspDrag" style={{height: '261px'}}>
-                  <div className="jspDragTop" />
-                  <div className="jspDragBottom" />
-                </div>
-              </div>
-              <div className="jspCap jspCapBottom" />
-            </div>
-          </div>
         </div>
+        <div className="ks-body ks-scrollable">
+            <ul className="ks-items">
+                {rooms.map(({ room, member, name }) => (
+                    <li key={room.id} className={room.id === selectedId ? 'ks-item ks-active' : 'ks-item'}>
+                        <a href="#box-chat" onClick={event => { event.preventDefault(); handleClickRoom(room.id); }}>
+                            <span className="ks-avatar">
+                                {member?.image && <img src={member.image} alt="" onError={event => {
+                                    event.currentTarget.style.display = 'none';
+                                    event.currentTarget.nextElementSibling.style.display = 'inline';
+                                }} />}
+                                <span style={{ display: member?.image ? 'none' : 'inline' }}>
+                                    {name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}
+                                </span>
+                                {room.unreadCount > 0 && <span className="badge badge-pill badge-danger ks-badge ks-notify">{room.unreadCount}</span>}
+                            </span>
+                            <div className="ks-body">
+                                <div className="ks-name">{name}
+                                    <span className="ks-datetime">{room.lastMessage && moment(room.lastMessage.createdAt).fromNow()}</span>
+                                </div>
+                                <div className="ks-message">{room.lastMessage?.text || 'Chưa có tin nhắn'}</div>
+                            </div>
+                        </a>
+                    </li>
+                ))}
+            </ul>
         </div>
-
-    );
+    </div>;
 }
-
-export default MessageDisscution;
