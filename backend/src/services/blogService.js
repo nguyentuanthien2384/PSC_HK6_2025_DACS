@@ -143,34 +143,18 @@ let updateBlog = (data) => {
         }
     })
 }
-let deleteBlog = (data) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            if (!data.id) {
-                resolve({
-                    errCode: 1,
-                    errMessage: 'Missing required parameter !'
-                })
-            } else {
-                let blog = await db.Blog.findOne({
-                    where: { id: data.id }
-                })
-                if (blog) {
-                    await db.Blog.destroy({
-                        where: { id: data.id }
-                    })
-                    resolve({
-                        errCode: 0,
-                        errMessage: 'ok'
-                    })
-                } else resolve({errCode: 2, errMessage: 'Bài viết không tồn tại'});
-            }
-
-        } catch (error) {
-            reject(error)
-        }
-    })
-}
+const { fail, resultOf } = require('../utils/commerce');
+// Comments only belong to their post, so they are removed together with it.
+const deleteBlog = (data = {}) => resultOf(async () => {
+    if (!data.id) fail('Thiếu mã bài viết.');
+    const blog = await db.Blog.findOne({ where: { id: data.id }, raw: true });
+    if (!blog) fail('Bài viết không tồn tại', 2);
+    await db.sequelize.transaction(async transaction => {
+        if (db.Comment) await db.Comment.destroy({ where: { blogId: data.id }, transaction });
+        await db.Blog.destroy({ where: { id: data.id }, transaction });
+    });
+    return { errCode: 0, errMessage: 'Đã xóa bài viết.' };
+});
 module.exports = {
     createBlogReadService,
     createNewBlog: createNewBlog,

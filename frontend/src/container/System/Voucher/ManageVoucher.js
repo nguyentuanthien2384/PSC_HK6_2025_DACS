@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { useFetchAllcode } from '../../customize/fetch';
 import { deleteVoucherService, getAllVoucher } from '../../../services/userService';
@@ -7,13 +8,7 @@ import { toast } from 'react-toastify';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 const ManageVoucher = () => {
 
     const [dataVoucher, setdataVoucher] = useState([])
@@ -40,14 +35,10 @@ const ManageVoucher = () => {
 
     }, [])
     let handleDeleteVoucher = async (id) => {
-
-        let res = await deleteVoucherService({
-            data: {
-                id: id
-            }
-        })
-        if (res && res.errCode === 0) {
-            toast.success("Xóa mã voucher thành công")
+        await confirmAndDelete({
+            label: 'mã voucher',
+            request: () => deleteVoucherService({ data: { id: id } }),
+            onDone: async () => {
             let arrData = await getAllVoucher({
                 limit: PAGINATION.pagerow,
                 offset: numberPage * PAGINATION.pagerow
@@ -57,8 +48,8 @@ const ManageVoucher = () => {
                 setdataVoucher(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-
-        } else toast.error("Xóa mã voucher thất bại")
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -97,6 +88,7 @@ const ManageVoucher = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách mã voucher
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-voucher">+ Thêm mã voucher</Link>
                 </div>
                 <div className="card-body">
                 <div className='row'>
@@ -134,9 +126,9 @@ const ManageVoucher = () => {
                                                 <td>{moment.unix(item.fromDate / 1000).format('DD/MM/YYYY')}</td>
                                                 <td>{moment.unix(item.toDate / 1000).format('DD/MM/YYYY')}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-voucher/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-voucher/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <span onClick={() => handleDeleteVoucher(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }}   >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={() => handleDeleteVoucher(item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )

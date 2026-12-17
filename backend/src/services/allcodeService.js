@@ -1,41 +1,32 @@
 import db from "../models/index";
 const { Op } = require("sequelize");
-let handleCreateNewAllCode = (data) => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (!data.type || !data.value || !data.code) {
-        resolve({
-          errCode: 1,
-          errMessage: "Missing required parameters !",
-        });
-      } else {
-        let res = await db.Allcode.findOne({
-          where: { code: data.code },
-        });
-
-        if (res) {
-          resolve({
-            errCode: 2,
-            errMessage: "Mã code đã tồn tại !",
-          });
-        } else {
-          await db.Allcode.create({
-            type: data.type,
-            value: data.value,
-            code: data.code,
-          });
-        }
-
-        resolve({
-          errCode: 0,
-          errMessage: "ok",
-        });
-      }
-    } catch (error) {
-      reject(error);
-    }
-  });
+const { fail, resultOf } = require('../utils/commerce');
+// Codes managed from the admin screens. Roles, statuses, genders and discount types are system codes.
+const MANAGED_TYPES = ['CATEGORY', 'BRAND', 'SUBJECT', 'SIZE'];
+const LABELS = { CATEGORY: 'danh mục', BRAND: 'thương hiệu', SUBJECT: 'chủ đề', SIZE: 'kích thước' };
+const text = (value, label, max) => {
+  const result = typeof value === 'string' ? value.trim() : '';
+  if (!result || result.length > max) fail(`${label} không được để trống và tối đa ${max} ký tự.`);
+  return result;
 };
+// Every place that stores an Allcode.code string for a managed type.
+async function codeUsage(type, code) {
+  const count = async (model, where) => model ? model.count({ where }) : 0;
+  const usage = {
+    CATEGORY: [[await count(db.Product, { categoryId: code }), 'sản phẩm']],
+    BRAND: [[await count(db.Product, { brandId: code }), 'sản phẩm']],
+    SUBJECT: [[await count(db.Blog, { subjectId: code }), 'bài viết']],
+    SIZE: [[await count(db.ProductDetailSize, { sizeId: code }), 'biến thể sản phẩm']],
+  }[type] || [];
+  return usage.filter(([total]) => total > 0).map(([total, label]) => `${total} ${label}`);
+}
+const handleCreateNewAllCode = (data = {}) => resultOf(async () => {
+  if (!MANAGED_TYPES.includes(data.type)) fail('Loại mã không hợp lệ hoặc là mã hệ thống.');
+  const value = text(data.value, 'Tên', 100), code = text(data.code, 'Mã', 50);
+  if (await db.Allcode.findOne({ where: { code } })) fail('Mã code đã tồn tại !', 2);
+  await db.Allcode.create({ type: data.type, value, code });
+  return { errCode: 0, errMessage: `Đã thêm ${LABELS[data.type]}.` };
+});
 let getAllCodeService = (typeInput, { activeCatalog = false } = {}) => {
   return new Promise(async (resolve, reject) => {
     try {
@@ -67,36 +58,21 @@ let getAllCodeService = (typeInput, { activeCatalog = false } = {}) => {
     }
   });
 };
-let handleUpdateAllCode = (data) => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (!data.value || !data.code || !data.id) {
-        resolve({
-          errCode: 1,
-          errMessage: "Missing required parameters !",
-        });
-      } else {
-        let res = await db.Allcode.findOne({
-          where: {
-            id: data.id,
-          },
-          raw: false,
-        });
-        if (res) {
-          res.value = data.value;
-          res.code = data.code;
-          await res.save();
-        }
-        resolve({
-          errCode: 0,
-          errMessage: "ok",
-        });
-      }
-    } catch (error) {
-      reject(error);
-    }
-  });
-};
+const handleUpdateAllCode = (data = {}) => resultOf(async () => {
+  if (!data.id) fail('Thiếu mã cần cập nhật.');
+  const value = text(data.value, 'Tên', 100), code = text(data.code, 'Mã', 50);
+  const row = await db.Allcode.findOne({ where: { id: data.id }, raw: false });
+  if (!row) fail('Mã không tồn tại.', 2);
+  if (!MANAGED_TYPES.includes(row.type)) fail('Không thể sửa mã hệ thống.', 2);
+  if (code !== row.code) {
+    if (await db.Allcode.findOne({ where: { code } })) fail('Mã code đã tồn tại !', 2);
+    const usage = await codeUsage(row.type, row.code);
+    if (usage.length) fail(`Không thể đổi mã vì đang dùng cho ${usage.join(', ')}. Chỉ được sửa tên hiển thị.`, 2);
+  }
+  row.value = value; row.code = code;
+  await row.save();
+  return { errCode: 0, errMessage: `Đã cập nhật ${LABELS[row.type]}.` };
+});
 let getDetailAllCodeById = (id) => {
   return new Promise(async (resolve, reject) => {
     try {
@@ -119,37 +95,16 @@ let getDetailAllCodeById = (id) => {
     }
   });
 };
-let handleDeleteAllCode = (allcodeId) => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (!allcodeId) {
-        resolve({
-          errCode: 1,
-          errMessage: `Missing required parameters !`,
-        });
-      } else {
-        let foundAllCode = await db.Allcode.findOne({
-          where: { id: allcodeId },
-        });
-        if (!foundAllCode) {
-          resolve({
-            errCode: 2,
-            errMessage: `The allCode isn't exist`,
-          });
-        }
-        await db.Allcode.destroy({
-          where: { id: allcodeId },
-        });
-        resolve({
-          errCode: 0,
-          message: `The allCode is deleted`,
-        });
-      }
-    } catch (error) {
-      reject(error);
-    }
-  });
-};
+const handleDeleteAllCode = allcodeId => resultOf(async () => {
+  if (!allcodeId) fail('Thiếu mã cần xóa.');
+  const row = await db.Allcode.findOne({ where: { id: allcodeId }, raw: true });
+  if (!row) fail('Mã không tồn tại.', 2);
+  if (!MANAGED_TYPES.includes(row.type)) fail('Không thể xóa mã hệ thống.', 2);
+  const usage = await codeUsage(row.type, row.code);
+  if (usage.length) fail(`Không thể xóa ${LABELS[row.type]} "${row.value}" vì đang dùng cho ${usage.join(', ')}.`, 2);
+  await db.Allcode.destroy({ where: { id: allcodeId } });
+  return { errCode: 0, errMessage: `Đã xóa ${LABELS[row.type]}.` };
+});
 let getListAllCodeService = (data) => {
   return new Promise(async (resolve, reject) => {
     try {

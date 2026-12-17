@@ -1,5 +1,6 @@
 import { getUser } from "../../../utils/token";
 import React from "react";
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from "react";
 import {
   createNewBlogrService,
@@ -83,9 +84,12 @@ const AddBlog = (props) => {
 
     setInputValues({ ...inputValues, ["isOpen"]: true });
   };
+  const [saving, setSaving] = useState(false);
+  const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
   let handleSaveBlog = async () => {
     if (inputValues.isActionADD === true) {
-      let res = await createNewBlogrService({
+      await submitAdminForm({
+        request: () => createNewBlogrService({
         shortdescription: inputValues.shortdescription,
         title: inputValues.title,
         subjectId: inputValues.subjectId,
@@ -93,9 +97,11 @@ const AddBlog = (props) => {
         contentMarkdown: inputValues.contentMarkdown,
         contentHTML: inputValues.contentHTML,
         userId: getUser().id,
-      });
-      if (res && res.errCode === 0) {
-        toast.success("Tạo mới bài đăng thành công !");
+      }),
+        success: "Tạo mới bài đăng thành công !",
+        failure: "Tạo mới bài đăng thất bại",
+        onDone: () => {
+        
         setInputValues({
           ...inputValues,
           ["shortdescription"]: "",
@@ -106,9 +112,12 @@ const AddBlog = (props) => {
           ["contentHTML"]: "",
           ["imageReview"]: "",
         });
-      } else toast.error("Tạo mới bài đăng thất bại");
+      
+        },
+      });
     } else {
-      let res = await updateBlogService({
+      await submitAdminForm({
+        request: () => updateBlogService({
         shortdescription: inputValues.shortdescription,
         title: inputValues.title,
         subjectId: inputValues.subjectId,
@@ -116,10 +125,10 @@ const AddBlog = (props) => {
         contentMarkdown: inputValues.contentMarkdown,
         contentHTML: inputValues.contentHTML,
         id: id,
+      }),
+        success: "Cập nhật bài đăng thành công !",
+        failure: "Cập nhật bài đăng thất bại",
       });
-      if (res && res.errCode === 0) {
-        toast.success("Cập nhật bài đăng thành công !");
-      } else toast.error("Cập nhật bài đăng thất bại");
     }
   };
   let handleEditorChange = (item) => {
@@ -214,7 +223,7 @@ const AddBlog = (props) => {
               </div>
             </div>
             <button
-              onClick={() => handleSaveBlog()}
+              onClick={() => runSave(handleSaveBlog)} disabled={saving}
               type="button"
               className="btn btn-primary"
             >

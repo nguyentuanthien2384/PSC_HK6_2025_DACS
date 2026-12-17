@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { useFetchAllcode } from '../../customize/fetch';
 import { DeleteAllcodeService, getListAllCodeService } from '../../../services/userService';
@@ -7,13 +8,7 @@ import { toast } from 'react-toastify';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 import FormSearch from '../../../component/Search/FormSearch';
 const ManageSubject = () => {
 
@@ -45,9 +40,10 @@ const ManageSubject = () => {
     }
     let handleDeleteSubject = async (event, id) => {
         event.preventDefault();
-        let res = await DeleteAllcodeService(id)
-        if (res && res.errCode === 0) {
-            toast.success("Xóa chủ đề thành công")
+        await confirmAndDelete({
+            label: 'chủ đề',
+            request: () => DeleteAllcodeService(id),
+            onDone: async () => {
             let arrData = await getListAllCodeService({
 
                 type: 'SUBJECT',
@@ -60,8 +56,8 @@ const ManageSubject = () => {
                 setdataSubject(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-
-        } else toast.error("Xóa chủ đề thất bại")
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -108,6 +104,7 @@ const ManageSubject = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách chủ đề sản phẩm
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-subject">+ Thêm chủ đề</Link>
                 </div>
                 <div className="card-body">
                     <div className='row'>
@@ -138,9 +135,9 @@ const ManageSubject = () => {
                                                 <td>{item.value}</td>
                                                 <td>{item.code}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-subject/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-subject/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <a href="#" onClick={(event) => handleDeleteSubject(event, item.id)} >Delete</a>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={(event) => handleDeleteSubject(event, item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )

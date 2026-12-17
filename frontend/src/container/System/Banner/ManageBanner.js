@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { getAllBanner, deleteBannerService } from '../../../services/userService';
 import moment from 'moment';
@@ -9,14 +10,7 @@ import './AddBanner.scss';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect,
-    useParams
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 import FormSearch from '../../../component/Search/FormSearch';
 
 const ManageBanner = () => {
@@ -51,13 +45,10 @@ const ManageBanner = () => {
         setisOpen(true);
     }
     let handleDeleteBanner = async (id) => {
-        let response = await deleteBannerService({
-            data: {
-                id: id
-            }
-        })
-        if (response && response.errCode === 0) {
-            toast.success("Xóa băng rôn thành công !")
+        await confirmAndDelete({
+            label: 'băng rôn',
+            request: () => deleteBannerService({ data: { id: id } }),
+            onDone: async () => {
             let arrData = await getAllBanner({
 
 
@@ -69,9 +60,8 @@ const ManageBanner = () => {
                 setdataBanner(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-        } else {
-            toast.error("Xóa băng rôn thất bại")
-        }
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -122,6 +112,7 @@ const ManageBanner = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách băng rôn
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-banner">+ Thêm băng rôn</Link>
                 </div>
                 <div className="card-body">
                 
@@ -153,10 +144,10 @@ const ManageBanner = () => {
                                                 <td>{item.name}</td>
                                                 <td style={{ width: '30%' }} ><div onClick={() => openPreviewImage(item.image)} className="box-img-preview" style={{ backgroundImage: `url(${item.image})`, width: '100%' }}></div></td>
                                                 <td style={{ width: '20%' }}>
-                                                    <Link to={`/system/home/edit-banner/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-banner/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
 
-                                                    <span onClick={() => handleDeleteBanner(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }} >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={() => handleDeleteBanner(item.id)}>Xóa</button>
 
 
                                                 </td>

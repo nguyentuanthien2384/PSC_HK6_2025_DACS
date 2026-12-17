@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { useFetchAllcode } from '../../customize/fetch';
 import { deleteTypeVoucherService, getAllTypeVoucher } from '../../../services/userService';
@@ -7,13 +8,7 @@ import { toast } from 'react-toastify';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 const ManageTypeShip = () => {
 
     const [dataTypeVoucher, setdataTypeVoucher] = useState([])
@@ -40,14 +35,10 @@ const ManageTypeShip = () => {
 
     }, [])
     let handleDeleteTypeVoucher = async (id) => {
-
-        let res = await deleteTypeVoucherService({
-            data: {
-                id: id
-            }
-        })
-        if (res && res.errCode === 0) {
-            toast.success("Xóa loại voucher thành công")
+        await confirmAndDelete({
+            label: 'loại voucher',
+            request: () => deleteTypeVoucherService({ data: { id: id } }),
+            onDone: async () => {
             let arrData = await getAllTypeVoucher({
                 limit: PAGINATION.pagerow,
                 offset: numberPage * PAGINATION.pagerow
@@ -57,8 +48,8 @@ const ManageTypeShip = () => {
                 setdataTypeVoucher(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-
-        } else toast.error("Xóa loại voucher thất bại")
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -93,6 +84,7 @@ const ManageTypeShip = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách loại voucher
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-typevoucher">+ Thêm loại voucher</Link>
                 </div>
                 <div className="card-body">
                     <div className='row'>
@@ -125,9 +117,9 @@ const ManageTypeShip = () => {
                                                 <td>{CommonUtils.formatter.format(item.minValue)}</td>
                                                 <td>{CommonUtils.formatter.format(item.maxValue)}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-typevoucher/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-typevoucher/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <span onClick={() => handleDeleteTypeVoucher(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }}   >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={() => handleDeleteTypeVoucher(item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )

@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { useFetchAllcode } from '../../customize/fetch';
 import { deleteTypeShipService, getAllTypeShip } from '../../../services/userService';
@@ -7,13 +8,7 @@ import { toast } from 'react-toastify';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 import FormSearch from '../../../component/Search/FormSearch';
 const ManageTypeShip = () => {
 
@@ -42,14 +37,10 @@ const ManageTypeShip = () => {
         }
     }
     let handleDeleteTypeShip = async (id) => {
-
-        let res = await deleteTypeShipService({
-            data: {
-                id: id
-            }
-        })
-        if (res && res.errCode === 0) {
-            toast.success("Xóa loại ship thành công")
+        await confirmAndDelete({
+            label: 'loại ship',
+            request: () => deleteTypeShipService({ data: { id: id } }),
+            onDone: async () => {
             let arrData = await getAllTypeShip({
                 limit: PAGINATION.pagerow,
                 offset: numberPage * PAGINATION.pagerow,
@@ -60,8 +51,8 @@ const ManageTypeShip = () => {
                 setdataTypeShip(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-
-        } else toast.error("Xóa loại ship thất bại")
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -107,6 +98,7 @@ const ManageTypeShip = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách loại ship
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-typeship">+ Thêm loại ship</Link>
                 </div>
                 <div className="card-body">
 
@@ -138,9 +130,9 @@ const ManageTypeShip = () => {
                                                 <td>{item.type}</td>
                                                 <td>{CommonUtils.formatter.format(item.price)}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-typeship/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-typeship/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <span onClick={() => handleDeleteTypeShip(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }}   >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={() => handleDeleteTypeShip(item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )

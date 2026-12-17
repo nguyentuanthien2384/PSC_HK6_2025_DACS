@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { getAllBlog, deleteBlogService } from '../../../services/userService';
 import moment from 'moment';
@@ -9,14 +10,7 @@ import '../Banner/AddBanner.scss';
 import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect,
-    useParams
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 import FormSearch from '../../../component/Search/FormSearch';
 
 const ManageBlog = () => {
@@ -53,13 +47,10 @@ const ManageBlog = () => {
         setisOpen(true);
     }
     let handleDeleteBlog = async (id) => {
-        let response = await deleteBlogService({
-            data: {
-                id: id
-            }
-        })
-        if (response && response.errCode === 0) {
-            toast.success("Xóa bài đăng thành công thành công !")
+        await confirmAndDelete({
+            label: 'bài đăng',
+            request: () => deleteBlogService({ data: { id: id } }),
+            onDone: async () => {
             let arrData = await getAllBlog({
 
                 subjectId:'',
@@ -71,9 +62,8 @@ const ManageBlog = () => {
                 setdataBlog(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-        } else {
-            toast.error("Xóa bài đăng thất bại")
-        }
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -124,6 +114,7 @@ const ManageBlog = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách bài đăng
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-blog">+ Thêm bài đăng</Link>
                 </div>
                 <div className="card-body">
               
@@ -154,13 +145,13 @@ const ManageBlog = () => {
                                             <tr key={index}>
                                                 <td>{numberPage * PAGINATION.pagerow + index + 1}</td>
                                                 <td>{item.title}</td>
-                                                <td>{item.subjectData.value}</td>
+                                                <td>{item.subjectData?.value || 'Chưa phân loại'}</td>
                                                 <td style={{ width: '30%' }} ><div onClick={() => openPreviewImage(item.image)} className="box-img-preview" style={{ backgroundImage: `url(${item.image})`, width: '100%' }}></div></td>
                                                 <td style={{ width: '20%' }}>
-                                                    <Link to={`/system/home/edit-blog/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-blog/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
 
-                                                    <span onClick={() => handleDeleteBlog(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }} >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={() => handleDeleteBlog(item.id)}>Xóa</button>
 
 
                                                 </td>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { createAllCodeService, getDetailAllcodeById, UpdateAllcodeService } from '../../../services/userService';
 
@@ -38,39 +39,38 @@ const AddSubject = (props) => {
         setInputValues({ ...inputValues, [name]: value });
 
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveSubject = async () => {
         if (isActionADD === true) {
-            let res = await createAllCodeService({
+            await submitAdminForm({
+                request: () => createAllCodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 type: 'SUBJECT'
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Thêm chủ đề thành công")
+            }),
+                success: "Thêm chủ đề thành công",
+                failure: "Thêm chủ đề thất bại",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["value"]: '',
                     ["code"]: ''
                 })
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Thêm chủ đề thất bại")
+            
+                },
+            });
         } else {
-            let res = await UpdateAllcodeService({
+            await submitAdminForm({
+                request: () => UpdateAllcodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 id: id
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật chủ đề thành công")
-
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Cập nhật chủ đề thất bại")
+            }),
+                success: "Cập nhật chủ đề thành công",
+                failure: "Cập nhật chủ đề thất bại",
+            });
         }
     }
 
@@ -97,7 +97,7 @@ const AddSubject = (props) => {
                                 <input type="text" value={inputValues.code} name="code" onChange={(event) => handleOnChange(event)} className="form-control" id="inputPassword4" />
                             </div>
                         </div>
-                        <button type="button" onClick={() => handleSaveSubject()} className="btn btn-primary">Lưu thông tin</button>
+                        <button type="button" onClick={() => runSave(handleSaveSubject)} disabled={saving} className="btn btn-primary">Lưu thông tin</button>
                     </form>
                 </div>
             </div>

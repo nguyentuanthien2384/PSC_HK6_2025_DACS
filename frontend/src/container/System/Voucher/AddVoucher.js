@@ -1,4 +1,5 @@
 import React from "react";
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -94,17 +95,22 @@ const AddVoucher = (props) => {
             ["isChangeToDate"]: true,
         });
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveInforVoucher = async () => {
         if (inputValues.isActionADD === true) {
-            let response = await createNewVoucherService({
+            await submitAdminForm({
+                request: () => createNewVoucherService({
                 fromDate: new Date(inputValues.fromDate).getTime(),
                 toDate: new Date(inputValues.toDate).getTime(),
                 typeVoucherId: inputValues.typeVoucherId,
                 amount: inputValues.amount,
                 codeVoucher: inputValues.codeVoucher,
-            });
-            if (response && response.errCode === 0) {
-                toast.success("Tạo mã voucher thành công !");
+            }),
+                success: "Tạo mã voucher thành công !",
+                failure: "Không thể lưu thông tin.",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["fromDate"]: "",
@@ -113,11 +119,12 @@ const AddVoucher = (props) => {
                     ["amount"]: "",
                     ["codeVoucher"]: "",
                 });
-            } else {
-                toast.error(response.errMessage);
-            }
+            
+                },
+            });
         } else {
-            let response = await updateVoucherService({
+            await submitAdminForm({
+                request: () => updateVoucherService({
                 toDate:
                     inputValues.isChangeToDate === false
                         ? inputValues.toDateUpdate
@@ -131,10 +138,10 @@ const AddVoucher = (props) => {
                 amount: inputValues.amount,
                 codeVoucher: inputValues.codeVoucher,
                 id: id,
+            }),
+                success: "Cập nhật voucher thành công !",
+                failure: "Không thể lưu thông tin.",
             });
-            if (response && response.errCode === 0) {
-                toast.success("Cập nhật voucher thành công !");
-            } else toast.error(response.errMessage);
         }
     };
     return (
@@ -225,7 +232,7 @@ const AddVoucher = (props) => {
                             </div>
                         </div>
                         <button
-                            onClick={() => handleSaveInforVoucher()}
+                            onClick={() => runSave(handleSaveInforVoucher)} disabled={saving}
                             type="button"
                             className="btn btn-primary"
                         >

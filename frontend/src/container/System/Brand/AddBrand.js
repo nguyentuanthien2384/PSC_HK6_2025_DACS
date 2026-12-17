@@ -1,4 +1,5 @@
 import React from 'react';
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { createAllCodeService, getDetailAllcodeById, UpdateAllcodeService } from '../../../services/userService';
 
@@ -38,39 +39,38 @@ const AddBrand = (props) => {
         setInputValues({ ...inputValues, [name]: value });
 
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveCategory = async () => {
         if (isActionADD === true) {
-            let res = await createAllCodeService({
+            await submitAdminForm({
+                request: () => createAllCodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 type: 'BRAND'
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Thêm nhãn hàng thành công")
+            }),
+                success: "Thêm nhãn hàng thành công",
+                failure: "Thêm nhãn hàng thất bại",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["value"]: '',
                     ["code"]: ''
                 })
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Thêm nhãn hàng thất bại")
+            
+                },
+            });
         } else {
-            let res = await UpdateAllcodeService({
+            await submitAdminForm({
+                request: () => UpdateAllcodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 id: id
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật nhãn hàng thành công")
-
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Cập nhật nhãn hàng thất bại")
+            }),
+                success: "Cập nhật nhãn hàng thành công",
+                failure: "Cập nhật nhãn hàng thất bại",
+            });
         }
     }
 
@@ -97,7 +97,7 @@ const AddBrand = (props) => {
                                 <input type="text" value={inputValues.code} name="code" onChange={(event) => handleOnChange(event)} className="form-control" id="inputPassword4" />
                             </div>
                         </div>
-                        <button type="button" onClick={() => handleSaveCategory()} className="btn btn-primary">Lưu thông tin</button>
+                        <button type="button" onClick={() => runSave(handleSaveCategory)} disabled={saving} className="btn btn-primary">Lưu thông tin</button>
                     </form>
                 </div>
             </div>

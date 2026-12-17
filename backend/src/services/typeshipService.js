@@ -100,34 +100,18 @@ let updateTypeship = (data = {}) => {
         }
     })
 }
-let deleteTypeship = (data = {}) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            if (!data.id) {
-                resolve({
-                    errCode: 1,
-                    errMessage: 'Missing required parameter !'
-                })
-            } else {
-                let typeship = await db.TypeShip.findOne({
-                    where: { id: data.id }
-                })
-                if (typeship) {
-                    await db.TypeShip.destroy({
-                        where: { id: data.id }
-                    })
-                    resolve({
-                        errCode: 0,
-                        errMessage: 'ok'
-                    })
-                } else resolve({ errCode: 2, errMessage: 'Phương thức vận chuyển không tồn tại' });
-            }
-
-        } catch (error) {
-            reject(error)
-        }
-    })
-}
+const { fail, resultOf } = require('../utils/commerce');
+const deleteTypeship = (data = {}) => resultOf(async () => {
+    if (!data.id) fail('Thiếu mã phương thức vận chuyển.');
+    const typeship = await db.TypeShip.findOne({ where: { id: data.id }, raw: true });
+    if (!typeship) fail('Phương thức vận chuyển không tồn tại', 2);
+    const orders = await db.OrderProduct.count({ where: { typeShipId: data.id } });
+    const sessions = db.PaymentSession ? await db.PaymentSession.findAll({ where: { status: 'PENDING', expiresAt: { [Op.gt]: new Date() } }, attributes: ['checkoutData'], raw: true }) : [];
+    const pending = sessions.filter(session => { try { return Number(JSON.parse(session.checkoutData).typeShipId) === Number(data.id); } catch { return true; } }).length;
+    if (orders || pending) fail(`Không thể xóa phương thức vận chuyển đang dùng cho ${[orders && `${orders} đơn hàng`, pending && `${pending} phiên thanh toán đang chờ`].filter(Boolean).join(', ')}.`, 2);
+    await db.TypeShip.destroy({ where: { id: data.id } });
+    return { errCode: 0, errMessage: 'Đã xóa phương thức vận chuyển.' };
+});
 module.exports = {
     createNewTypeShip: createNewTypeShip,
     getDetailTypeshipById: getDetailTypeshipById,

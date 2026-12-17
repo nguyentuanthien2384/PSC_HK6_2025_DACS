@@ -107,34 +107,16 @@ let updateSupplier = (data = {}) => {
         }
     })
 }
-let deleteSupplier = (data = {}) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            if (!data.id) {
-                resolve({
-                    errCode: 1,
-                    errMessage: 'Missing required parameter !'
-                })
-            } else {
-                let supplier = await db.Supplier.findOne({
-                    where: { id: data.id }
-                })
-                if (supplier) {
-                    await db.Supplier.destroy({
-                        where: { id: data.id }
-                    })
-                    resolve({
-                        errCode: 0,
-                        errMessage: 'ok'
-                    })
-                } else resolve({ errCode: 2, errMessage: 'Nhà cung cấp không tồn tại' });
-            }
-
-        } catch (error) {
-            reject(error)
-        }
-    })
-}
+const { fail, resultOf } = require('../utils/commerce');
+const deleteSupplier = (data = {}) => resultOf(async () => {
+    if (!data.id) fail('Thiếu mã nhà cung cấp.');
+    const supplier = await db.Supplier.findOne({ where: { id: data.id }, raw: true });
+    if (!supplier) fail('Nhà cung cấp không tồn tại', 2);
+    const receipts = await db.Receipt.count({ where: { supplierId: data.id } });
+    if (receipts) fail(`Không thể xóa nhà cung cấp đã có ${receipts} phiếu nhập; cần giữ nguồn gốc hàng nhập.`, 2);
+    await db.Supplier.destroy({ where: { id: data.id } });
+    return { errCode: 0, errMessage: 'Đã xóa nhà cung cấp.' };
+});
 module.exports = {
     createNewSupplier: createNewSupplier,
     getDetailSupplierById:getDetailSupplierById,

@@ -1,4 +1,5 @@
 import React from "react";
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from "react";
 import {
     createNewBannerService,
@@ -70,15 +71,20 @@ const AddBanner = (props) => {
 
         setInputValues({ ...inputValues, ["isOpen"]: true });
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveBanner = async () => {
         if (inputValues.isActionADD === true) {
-            let res = await createNewBannerService({
+            await submitAdminForm({
+              request: () => createNewBannerService({
                 name: inputValues.name,
                 description: inputValues.description,
                 image: inputValues.image,
-            });
-            if (res && res.errCode === 0) {
-                toast.success("Tạo mới băng rôn thành công !");
+            }),
+              success: "Tạo mới băng rôn thành công !",
+              failure: "Không thể lưu thông tin.",
+              onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["name"]: "",
@@ -86,21 +92,20 @@ const AddBanner = (props) => {
                     ["description"]: "",
                     ["imageReview"]: "",
                 });
-            } else {
-                toast.error(res.errMessage);
-            }
+            
+              },
+            });
         } else {
-            let res = await updateBannerService({
+            await submitAdminForm({
+              request: () => updateBannerService({
                 name: inputValues.name,
                 description: inputValues.description,
                 image: inputValues.image,
                 id: id,
+            }),
+              success: "Cập nhật băng rôn thành công !",
+              failure: "Không thể lưu thông tin.",
             });
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật băng rôn thành công !");
-            } else {
-                toast.error(res.errMessage);
-            }
         }
     };
     return (
@@ -167,7 +172,7 @@ const AddBanner = (props) => {
                             </div>
                         </div>
                         <button
-                            onClick={() => handleSaveBanner()}
+                            onClick={() => runSave(handleSaveBanner)} disabled={saving}
                             type="button"
                             className="btn btn-primary"
                         >

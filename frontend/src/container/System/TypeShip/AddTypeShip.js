@@ -1,4 +1,5 @@
 import React from 'react';
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { createNewTypeShipService, getDetailTypeShipByIdService, updateTypeShipService } from '../../../services/userService';
 
@@ -38,38 +39,37 @@ const AddTypeShip = (props) => {
         setInputValues({ ...inputValues, [name]: value });
 
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveTypeShip = async () => {
         if (isActionADD === true) {
-            let res = await createNewTypeShipService({
+            await submitAdminForm({
+                request: () => createNewTypeShipService({
                 type: inputValues.type,
                 price: inputValues.price,
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Thêm loại ship thành công")
+            }),
+                success: "Thêm loại ship thành công",
+                failure: "Thêm loại ship thất bại",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["type"]: '',
                     ["price"]: ''
                 })
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Thêm loại ship thất bại")
+            
+                },
+            });
         } else {
-            let res = await updateTypeShipService({
+            await submitAdminForm({
+                request: () => updateTypeShipService({
                 type: inputValues.type,
                 price: inputValues.price,
                 id: id
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật loại ship thành công")
-
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Cập nhật loại ship thất bại")
+            }),
+                success: "Cập nhật loại ship thành công",
+                failure: "Cập nhật loại ship thất bại",
+            });
         }
     }
 
@@ -96,7 +96,7 @@ const AddTypeShip = (props) => {
                                 <input type="text" value={inputValues.price} name="price" onChange={(event) => handleOnChange(event)} className="form-control" id="inputPassword4" />
                             </div>
                         </div>
-                        <button type="button" onClick={() => handleSaveTypeShip()} className="btn btn-primary">Lưu thông tin</button>
+                        <button type="button" onClick={() => runSave(handleSaveTypeShip)} disabled={saving} className="btn btn-primary">Lưu thông tin</button>
                     </form>
                 </div>
             </div>

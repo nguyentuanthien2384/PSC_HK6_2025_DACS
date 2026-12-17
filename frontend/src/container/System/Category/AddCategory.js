@@ -1,4 +1,5 @@
 import React from 'react';
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { createAllCodeService, getDetailAllcodeById, UpdateAllcodeService } from '../../../services/userService';
 
@@ -38,39 +39,38 @@ const AddCategory = (props) => {
         setInputValues({ ...inputValues, [name]: value });
 
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveCategory = async () => {
         if (isActionADD === true) {
-            let res = await createAllCodeService({
+            await submitAdminForm({
+                request: () => createAllCodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 type: 'CATEGORY'
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Thêm danh mục thành công")
+            }),
+                success: "Thêm danh mục thành công",
+                failure: "Thêm danh mục thất bại",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["value"]: '',
                     ["code"]: ''
                 })
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Thêm danh mục thất bại")
+            
+                },
+            });
         } else {
-            let res = await UpdateAllcodeService({
+            await submitAdminForm({
+                request: () => UpdateAllcodeService({
                 value: inputValues.value,
                 code: inputValues.code,
                 id: id
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật danh mục thành công")
-
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Cập nhật danh mục thất bại")
+            }),
+                success: "Cập nhật danh mục thành công",
+                failure: "Cập nhật danh mục thất bại",
+            });
         }
     }
 
@@ -97,7 +97,7 @@ const AddCategory = (props) => {
                                 <input type="text" value={inputValues.code} name="code" onChange={(event) => handleOnChange(event)} className="form-control" id="inputPassword4" />
                             </div>
                         </div>
-                        <button type="button" onClick={() => handleSaveCategory()} className="btn btn-primary">Lưu thông tin</button>
+                        <button type="button" onClick={() => runSave(handleSaveCategory)} disabled={saving} className="btn btn-primary">Lưu thông tin</button>
                     </form>
                 </div>
             </div>

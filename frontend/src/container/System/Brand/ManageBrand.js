@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { useFetchAllcode } from '../../customize/fetch';
 import { DeleteAllcodeService, getListAllCodeService } from '../../../services/userService';
@@ -8,13 +9,7 @@ import { PAGINATION } from '../../../utils/constant';
 import AdminPagination from '../AdminPagination';
 import FormSearch from '../../../component/Search/FormSearch';
 import CommonUtils from '../../../utils/CommonUtils';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect
-} from "react-router-dom";
+import { Link } from "react-router-dom";
 
 const ManageBrand = () => {
     const [keyword, setkeyword] = useState('')
@@ -47,9 +42,10 @@ const ManageBrand = () => {
     }
     let handleDeleteBrand = async (event, id) => {
         event.preventDefault();
-        let res = await DeleteAllcodeService(id)
-        if (res && res.errCode === 0) {
-            toast.success("Xóa nhãn hàng thành công")
+        await confirmAndDelete({
+            label: 'nhãn hàng',
+            request: () => DeleteAllcodeService(id),
+            onDone: async () => {
             let arrData = await getListAllCodeService({
 
                 type: 'BRAND',
@@ -61,8 +57,8 @@ const ManageBrand = () => {
                 setdataBrand(arrData.data)
                 setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
             }
-
-        } else toast.error("Xóa nhãn hàng thất bại")
+            },
+        });
     }
     let handleChangePage = async (number) => {
         setnumberPage(number.selected)
@@ -110,6 +106,7 @@ const ManageBrand = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách nhãn hàng sản phẩm
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-brand">+ Thêm nhãn hàng</Link>
                 </div>
                 <div className="card-body">
                
@@ -141,9 +138,9 @@ const ManageBrand = () => {
                                                 <td>{item.value}</td>
                                                 <td>{item.code}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-brand/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-brand/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <a href="#" onClick={(event) => handleDeleteBrand(event, item.id)} >Delete</a>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" onClick={(event) => handleDeleteBrand(event, item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )

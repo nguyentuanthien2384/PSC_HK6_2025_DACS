@@ -6,14 +6,6 @@ import { toast } from "react-toastify";
 import Lightbox from "react-image-lightbox";
 import "react-image-lightbox/style.css";
 import { Modal, ModalHeader, ModalFooter, ModalBody, Button } from "reactstrap";
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect,
-    useParams,
-} from "react-router-dom";
 import { getProductDetailImageByIdService } from "../../../../services/userService";
 
 const AddImageModal = (props) => {

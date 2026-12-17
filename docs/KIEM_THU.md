@@ -20,19 +20,19 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 | Thanh toán & voucher | 54 | 25 | 79 | 9 |
 | Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
 | Giỏ hàng | 2 | 7 | 9 | 3 |
-| Kho, nhập hàng & nhà cung cấp | 10 | 16 | 26 | 7 |
+| Kho, nhập hàng & nhà cung cấp | 10 | 17 | 27 | 7 |
 | Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
 | Thông báo & chat | 3 | 11 | 14 | 3 |
-| Hạ tầng & tiện ích | 35 | 38 | 73 | 15 |
-| **Tổng** | **296** | **281** | **577** | **100** |
+| Hạ tầng & tiện ích | 43 | 43 | 86 | 17 |
+| **Tổng** | **304** | **287** | **591** | **102** |
 
 | Loại kiểm thử | Công cụ | Số TC |
 |---|---|---:|
-| Đơn vị / HTTP backend | `node:test`, DB giả lập | 240 |
+| Đơn vị / HTTP backend | `node:test`, DB giả lập | 248 |
 | Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
-| Giao diện frontend | Jest + React Testing Library | 281 |
+| Giao diện frontend | Jest + React Testing Library | 287 |
 
-Lần cập nhật này thêm 16 TC:
+Các TC đã thêm trong các lần cập nhật gần đây:
 
 | File | TC mới | Nội dung |
 |---|---:|---|
@@ -40,6 +40,11 @@ Lần cập nhật này thêm 16 TC:
 | `backend/test/admin-catalog.test.cjs` | 4 | Xóa sản phẩm |
 | `frontend/src/container/System/Home.test.js` | 4 | Biểu đồ nhiều ngày trên trang thống kê |
 | `frontend/src/container/System/Product/ManageProduct.test.js` | 2 | Nút xóa sản phẩm |
+| `backend/test/admin-integrity.test.cjs` | 8 | Chặn xóa/đổi mã dữ liệu đang dùng, quy tắc giá biến thể, sửa sản phẩm không bị treo |
+| `frontend/src/utils/adminActions.test.js` | 5 | Hỏi xác nhận khi xóa, hiện lý do lỗi từ server |
+| `frontend/src/container/System/Receipt/ManageReceipt.test.js` | 1 | Xóa phiếu nhập |
+
+Module "Hạ tầng & tiện ích" tăng vì `admin-integrity.test.cjs` và `adminActions.test.js` kiểm tra nhiều module cùng lúc.
 
 Bảng chi tiết theo từng file: chạy `npm run test:count`.
 
@@ -56,8 +61,8 @@ Cột **Tự động** ghi file test đang bao phủ TC. Với TC "Thủ công",
 | SP-03 | Giá không hợp lệ | Giá âm, rỗng, số thập phân, chữ | Báo "Giá sản phẩm hoặc phí vận chuyển không hợp lệ." | Thủ công |
 | SP-04 | Giá bán lớn hơn giá gốc | Giá gốc 200000, giá bán 250000 | Báo "Giá bán không được vượt quá giá gốc." | Thủ công |
 | SP-05 | Biên: giá bán bằng giá gốc | Giá gốc = giá bán = 200000 | Tạo thành công | Thủ công |
-| SP-06 | Sửa sản phẩm | Đổi tên, danh mục, thương hiệu | Lưu và hiển thị thông tin mới | Thủ công |
-| SP-07 | Sửa thiếu danh mục/thương hiệu | Gửi yêu cầu không có `categoryId` | Báo thiếu tham số, dữ liệu cũ giữ nguyên | Thủ công |
+| SP-06 | Sửa sản phẩm | Đổi tên, danh mục, thương hiệu | Lưu và hiển thị thông tin mới | `admin-integrity.test.cjs` |
+| SP-07 | Sửa sai dữ liệu | Tên trống, danh mục không tồn tại, id sản phẩm không có | Báo lỗi rõ ràng ngay (trước đây yêu cầu bị treo khi id không có); dữ liệu cũ giữ nguyên | `admin-integrity.test.cjs` |
 
 ### 3.2 Danh sách sản phẩm trong trang quản trị
 
@@ -99,6 +104,10 @@ Admin chỉ xóa hẳn được sản phẩm **chưa phát sinh giao dịch**. S
 | SP-24 | Xóa biến thể/size đã có lịch sử | Biến thể có tồn kho hoặc đơn | Không xóa; thông báo hiện **lý do từ server** thay cho thông báo chung | `integration.test.cjs` (MySQL) + Thủ công |
 | SP-25 | Xóa ảnh / size / biến thể | Bấm "Xóa", chọn Hủy rồi chọn OK | Hủy thì không gọi API; OK thì xóa và tải lại danh sách | Thủ công |
 | SP-26 | Danh sách biến thể, ảnh | Phân trang; id không hợp lệ | Chỉ tải trang đang xem; id sai không truy vấn | `product-detail-list.test.cjs`, `ManageProductImage.test.js` |
+| SP-41 | Giá biến thể | Thêm/sửa loại sản phẩm với giá bán > giá gốc, giá âm | Bị từ chối giống khi thêm sản phẩm | `admin-integrity.test.cjs` |
+| SP-42 | Kích thước trùng | Thêm size M cho loại đã có size M; size không tồn tại | Báo "Loại sản phẩm đã có kích thước này." / kích thước không hợp lệ | `admin-integrity.test.cjs` |
+| SP-43 | Đổi size đã bán | Đổi size M thành L khi size M đã có phiếu nhập | Không cho đổi; vẫn sửa được cân nặng, kích thước đo | `admin-integrity.test.cjs` |
+| SP-44 | Xóa ảnh cuối cùng | Loại sản phẩm chỉ còn 1 ảnh | Không cho xóa, yêu cầu thêm ảnh khác trước | `admin-integrity.test.cjs` |
 | SP-27 | Ảnh sản phẩm | Ảnh WebP thu nhỏ, ảnh đã sửa, đường dẫn lạ | Có cache và ETag; ảnh sửa có URL mới; URL ngoài bị từ chối | `product-media.test.cjs` |
 
 ### 3.6 Cửa hàng, chi tiết sản phẩm và tồn kho
@@ -124,7 +133,7 @@ Admin chỉ xóa hẳn được sản phẩm **chưa phát sinh giao dịch**. S
 | SP-39 | Dữ liệu đánh giá | 0 sao, 6 sao, 3.5 sao, nội dung toàn khoảng trắng | Bị từ chối, không ghi DB | `product-reviews.test.cjs`, `ReviewProduct.test.js` |
 | SP-40 | Phân quyền quản lý sản phẩm | Nhân viên R4, shipper R3, khách R2 gọi API danh sách / ẩn / xóa | HTTP 403; giao diện báo "Trang dành cho chủ cửa hàng" | `admin-catalog.test.cjs`, `admin-accounts.integration.test.cjs` |
 
-**Tổng: 40 TC sản phẩm.** 31 TC có test tự động và 9 TC kiểm thủ công: SP-01 đến SP-07, SP-24 (một phần) và SP-25.
+**Tổng: 44 TC sản phẩm.** 37 TC có test tự động và 7 TC kiểm thủ công: SP-01 đến SP-05, SP-24 (một phần) và SP-25.
 
 ## 4. Test case đồ thị thống kê nhiều ngày
 
@@ -146,3 +155,19 @@ Trang **Thống kê** (`/system/home`) có thêm biểu đồ **Doanh thu theo k
 | TK-12 | Khớp biểu đồ theo tháng | Tháng 10/2026, mỗi ngày 1 đơn | Biểu đồ khoảng ngày = biểu đồ ngày trong tháng | `statistics.test.cjs` |
 
 **Kiểm thử thủ công với dữ liệu nhiều ngày:** chạy `npm run db:seed:activity`. Lệnh này tạo 1.200 đơn đã giao trong 365 ngày tính đến lúc nạp. Ngày nào cũng có ít nhất 1 đơn, và các tháng gần đây có nhiều đơn hơn. Đăng nhập `admin@demo.dacs.test`, mở **Thống kê** và thử lần lượt: 30 ngày gần nhất, một khoảng qua hai tháng, cả năm trước (365 hoặc 366 ngày), rồi một khoảng 367 ngày. Đối chiếu tổng doanh thu của một tháng với biểu đồ "doanh thu theo từng ngày trong tháng" và trang **Doanh thu** cho cùng tháng.
+
+## 5. Test case toàn vẹn dữ liệu khi xóa (trang quản trị)
+
+Các trang quản trị cũ trước đây xóa ngay khi bấm, không hỏi lại, và chỉ báo "thất bại" chung chung. Nay mọi nút **Xóa** đều hỏi xác nhận và hiện lý do thật từ server. Backend chặn xóa dữ liệu đang được nơi khác dùng.
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| DL-01 | Xóa danh mục / thương hiệu / kích thước / chủ đề đang dùng | Danh mục "Áo" có 3 sản phẩm | Không xóa; báo "…vì đang dùng cho 3 sản phẩm." | `admin-integrity.test.cjs`, `adminActions.test.js` |
+| DL-02 | Đổi mã danh mục đang dùng | Đổi mã `AO` thành `AO_MOI` | Không cho đổi mã; vẫn sửa được tên hiển thị | `admin-integrity.test.cjs` |
+| DL-03 | Sửa / xóa mã hệ thống | Mã vai trò `R1`, trạng thái đơn | Không cho sửa hoặc xóa | `admin-integrity.test.cjs` |
+| DL-04 | Xóa phương thức vận chuyển đã dùng | Có đơn hàng hoặc phiên thanh toán đang chờ dùng nó | Không xóa; nêu số đơn / phiên | `admin-integrity.test.cjs` |
+| DL-05 | Xóa nhà cung cấp đã nhập hàng | Nhà cung cấp có phiếu nhập | Không xóa; nêu số phiếu nhập | `admin-integrity.test.cjs` |
+| DL-06 | Xóa bài viết | Bài viết có bình luận | Xóa bài viết cùng bình luận của nó | `admin-integrity.test.cjs` |
+| DL-07 | Xóa phiếu nhập | Hàng của phiếu đã bán hoặc kiểm kê | Không xóa; hiện lý do từ server. Phiếu chưa dùng thì xóa và tải lại danh sách | `ManageReceipt.test.js` |
+| DL-08 | Hủy xác nhận xóa | Bấm Xóa rồi chọn Hủy | Không gọi API | `adminActions.test.js`, `ManageReceipt.test.js` |
+| DL-09 | Lưu form khi server từ chối | Tên trống, mã trùng, lỗi quyền 403 | Hiện đúng thông báo của server; nút Lưu bị khóa trong lúc gửi | `adminActions.test.js` + Thủ công |

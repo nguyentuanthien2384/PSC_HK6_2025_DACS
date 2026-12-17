@@ -8,14 +8,6 @@ import 'react-image-lightbox/style.css';
 import { useFetchAllcode } from '../../../customize/fetch';
 import { Modal, ModalHeader, ModalFooter, ModalBody, Button } from 'reactstrap';
 import { getProductDetailSizeByIdService } from '../../../../services/userService';
-import {
-    BrowserRouter as Router,
-    Switch,
-    Route,
-    Link,
-    Redirect,
-    useParams
-} from "react-router-dom";
 
 
 

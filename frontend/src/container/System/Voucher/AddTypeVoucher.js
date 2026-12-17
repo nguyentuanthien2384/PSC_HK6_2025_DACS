@@ -1,4 +1,5 @@
 import React from 'react';
+import { submitAdminForm } from '../../../utils/adminActions';
 import { useEffect, useState } from 'react';
 import { createNewTypeVoucherService, getDetailTypeVoucherByIdService, updateTypeVoucherService } from '../../../services/userService';
 
@@ -45,16 +46,21 @@ const AddTypeVoucher = (props) => {
         setInputValues({ ...inputValues, [name]: value });
 
     };
+    const [saving, setSaving] = useState(false);
+    const runSave = async save => { if (saving) return; setSaving(true); try { await save(); } finally { setSaving(false); } };
     let handleSaveTypeVoucher = async () => {
         if (isActionADD === true) {
-            let res = await createNewTypeVoucherService({
+            await submitAdminForm({
+                request: () => createNewTypeVoucherService({
                 typeVoucher: inputValues.typeVoucher,
                 value: inputValues.value,
                 maxValue: inputValues.maxValue,
                 minValue: inputValues.minValue
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Thêm loại voucher thành công")
+            }),
+                success: "Thêm loại voucher thành công",
+                failure: "Thêm loại voucher thất bại",
+                onDone: () => {
+                
                 setInputValues({
                     ...inputValues,
                     ["typeVoucher"]: '',
@@ -62,27 +68,21 @@ const AddTypeVoucher = (props) => {
                     ["maxValue"]: '',
                     ["minValue"]: '',
                 })
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Thêm loại voucher thất bại")
+            
+                },
+            });
         } else {
-            let res = await updateTypeVoucherService({
+            await submitAdminForm({
+                request: () => updateTypeVoucherService({
                 typeVoucher: inputValues.typeVoucher,
                 value: inputValues.value,
                 maxValue: inputValues.maxValue,
                 minValue: inputValues.minValue,
                 id: id
-            })
-            if (res && res.errCode === 0) {
-                toast.success("Cập nhật loại voucher thành công")
-
-            }
-            else if (res && res.errCode === 2) {
-                toast.error(res.errMessage)
-            }
-            else toast.error("Cập nhật loại voucher thất bại")
+            }),
+                success: "Cập nhật loại voucher thành công",
+                failure: "Cập nhật loại voucher thất bại",
+            });
         }
     }
 
@@ -125,7 +125,7 @@ const AddTypeVoucher = (props) => {
                                 <input type="number" value={inputValues.maxValue} name="maxValue" onChange={(event) => handleOnChange(event)} className="form-control" id="inputPassword4" />
                             </div>
                         </div>
-                        <button type="button" onClick={() => handleSaveTypeVoucher()} className="btn btn-primary">Lưu thông tin</button>
+                        <button type="button" onClick={() => runSave(handleSaveTypeVoucher)} disabled={saving} className="btn btn-primary">Lưu thông tin</button>
                     </form>
                 </div>
             </div>

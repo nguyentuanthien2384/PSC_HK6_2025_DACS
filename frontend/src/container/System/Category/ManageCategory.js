@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { confirmAndDelete } from '../../../utils/adminActions';
 import { DeleteAllcodeService, getListAllCodeService } from '../../../services/userService';
 import { toast } from 'react-toastify';
 import { PAGINATION } from '../../../utils/constant';
@@ -14,12 +15,13 @@ const ManageCategory = () => {
     const { data: dataCategory, count, page: numberPage, setPage, loading, error, reload } = usePagedAdminList(getListAllCodeService, { type: 'CATEGORY', keyword });
     let handleDeleteCategory = async (event, id) => {
         event.preventDefault();
-        let res = await DeleteAllcodeService(id)
-        if (res && res.errCode === 0) {
-            toast.success("Xóa danh mục thành công")
+        await confirmAndDelete({
+            label: 'danh mục',
+            request: () => DeleteAllcodeService(id),
+            onDone: async () => {
             reload();
-
-        } else toast.error("Xóa danh mục thất bại")
+            },
+        });
     }
     let handleChangePage = number => { if (!loading) setPage(number.selected); };
     let handleSearchCategory = (keyword) =>{
@@ -51,6 +53,7 @@ const ManageCategory = () => {
                 <div className="card-header">
                     <i className="fas fa-table me-1" />
                     Danh sách danh mục sản phẩm
+                    <Link className="btn btn-primary btn-sm float-right" to="/system/home/add-category">+ Thêm danh mục</Link>
                 </div>
                 <div className="card-body">
                 
@@ -84,9 +87,9 @@ const ManageCategory = () => {
                                                 <td>{item.value}</td>
                                                 <td>{item.code}</td>
                                                 <td>
-                                                    <Link to={`/system/home/edit-category/${item.id}`}>Edit</Link>
+                                                    <Link to={`/system/home/edit-category/${item.id}`}>Sửa</Link>
                                                     &nbsp; &nbsp;
-                                                    <button type="button" className="btn btn-link p-0" disabled={loading} onClick={(event) => handleDeleteCategory(event, item.id)}>Delete</button>
+                                                    <button type="button" className="btn btn-link p-0 text-danger" disabled={loading} onClick={(event) => handleDeleteCategory(event, item.id)}>Xóa</button>
                                                 </td>
                                             </tr>
                                         )
