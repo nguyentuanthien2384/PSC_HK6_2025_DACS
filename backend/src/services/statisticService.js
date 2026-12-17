@@ -105,6 +105,37 @@ const getStatisticByDay = (data = {}) => resultOf(async () => {
         arrayDayValue: Array.from({ length: start.daysInMonth() }, (_, i) => rows.filter(order => localDate(deliveryDate(order)).date() === i + 1).reduce((sum, order) => sum + order.netRevenue, 0)),
     } };
 });
+const MAX_RANGE_DAYS = 366;
+// Calendar days are sent as YYYY-MM-DD so the browser timezone cannot shift the range.
+function calendarDay(value, label) {
+    const parsed = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? moment.utc(value, 'YYYY-MM-DD', true) : null;
+    if (!parsed || !parsed.isValid() || parsed.year() < 1900 || parsed.year() > 9998) fail(`${label} không hợp lệ (định dạng YYYY-MM-DD).`);
+    return parsed.utcOffset(420, true);
+}
+const getStatisticByRange = (data = {}) => resultOf(async () => {
+    const start = calendarDay(data.fromDate, 'Ngày bắt đầu').startOf('day');
+    const lastDay = calendarDay(data.toDate, 'Ngày kết thúc').startOf('day');
+    if (start.isAfter(lastDay)) fail('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
+    const dayCount = lastDay.diff(start, 'days') + 1;
+    if (dayCount > MAX_RANGE_DAYS) fail(`Khoảng thống kê tối đa ${MAX_RANGE_DAYS} ngày.`);
+    const rows = await deliveredOrders({ start, end: lastDay.clone().endOf('day') });
+    const buckets = new Map();
+    for (const order of rows) {
+        const key = localDate(deliveryDate(order)).format('YYYY-MM-DD');
+        const bucket = buckets.get(key) || { revenue: 0, orders: 0 };
+        bucket.revenue += order.netRevenue; bucket.orders += 1; buckets.set(key, bucket);
+    }
+    const crossesYear = start.year() !== lastDay.year();
+    const days = Array.from({ length: dayCount }, (_, i) => {
+        const current = start.clone().add(i, 'days'), bucket = buckets.get(current.format('YYYY-MM-DD')) || { revenue: 0, orders: 0 };
+        return { date: current.format('YYYY-MM-DD'), label: current.format(crossesYear ? 'DD/MM/YYYY' : 'DD/MM'), revenue: bucket.revenue, orders: bucket.orders };
+    });
+    return { errCode: 0, data: {
+        fromDate: start.format('YYYY-MM-DD'), toDate: lastDay.format('YYYY-MM-DD'), dayCount, days,
+        arrayDayLable: days.map(day => day.label), arrayDayValue: days.map(day => day.revenue), arrayOrderCount: days.map(day => day.orders),
+        totalRevenue: days.reduce((sum, day) => sum + day.revenue, 0), totalOrders: days.reduce((sum, day) => sum + day.orders, 0),
+    } };
+});
 const getStatisticOverturn = (data = {}) => resultOf(async () => ({ errCode: 0, data: await deliveredOrders(period(data)) }));
 const getStatisticProfit = (data = {}) => resultOf(async () => ({ errCode: 0, data: await deliveredOrders(period(data), true) }));
 
@@ -146,4 +177,4 @@ const getStatisticStockProduct = (data = {}) => resultOf(async () => {
     return { errCode: 0, data: result, count };
 });
 
-module.exports = { getCountCardStatistic, getCountStatusOrder, getStatisticByMonth, getStatisticByDay, getStatisticOverturn, getStatisticProfit, getStatisticStockProduct };
+module.exports = { getCountCardStatistic, getCountStatusOrder, getStatisticByMonth, getStatisticByDay, getStatisticByRange, getStatisticOverturn, getStatisticProfit, getStatisticStockProduct };

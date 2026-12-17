@@ -128,30 +128,31 @@ const ManageProductImage = () => {
         setisOpenModalSize(true)
     }
     let handleDeleteProductImage = async (productdetailImageId) => {
-
-        let response = await DeleteProductDetailImageService({
-            data: {
-                id: productdetailImageId
+        if (!window.confirm('Xóa hình ảnh này?')) return;
+        try {
+            let response = await DeleteProductDetailImageService({ data: { id: productdetailImageId } })
+            if (response && response.errCode === 0) {
+                toast.success("Xóa hình ảnh thành công !")
+                loadProductDetailImage();
+            } else {
+                toast.error(response?.errMessage || "Xóa hình ảnh thất bại !")
             }
-        })
-        if (response && response.errCode === 0) {
-            toast.success("Xóa hình ảnh thành công !")
-            loadProductDetailImage();
-        } else {
-            toast.error("Xóa hình ảnh thất bại !")
+        } catch (caught) {
+            toast.error(caught.message || "Xóa hình ảnh thất bại !")
         }
     }
     let handleDeleteProductSize = async (productdetailsizeId) => {
-        let response = await DeleteProductDetailSizeService({
-            data: {
-                id: productdetailsizeId
+        if (!window.confirm('Xóa kích thước này?')) return;
+        try {
+            let response = await DeleteProductDetailSizeService({ data: { id: productdetailsizeId } })
+            if (response && response.errCode === 0) {
+                toast.success("Xóa kích thước thành công !")
+                loadProductDetailSize();
+            } else {
+                toast.error(response?.errMessage || "Xóa kích thước thất bại !")
             }
-        })
-        if (response && response.errCode === 0) {
-            toast.success("Xóa kích thước thành công !")
-            loadProductDetailSize();
-        } else {
-            toast.error("Xóa hình ảnh thất bại !")
+        } catch (caught) {
+            toast.error(caught.message || "Xóa kích thước thất bại !")
         }
     }
     let handleChangePage = number => { if (!images.loading) images.setPage(number.selected); };

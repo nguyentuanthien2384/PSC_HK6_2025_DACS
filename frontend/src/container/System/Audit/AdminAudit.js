@@ -8,7 +8,7 @@ const PAGE_SIZE = 25;
 const initialFilters = { entityType: 'ALL', keyword: '', from: '', to: '' };
 const entities = { ORDER: 'Đơn hàng', USER: 'Tài khoản', PRODUCT: 'Sản phẩm', INVENTORY: 'Tồn kho' };
 const roles = { R1: 'Quản trị viên', R2: 'Khách hàng', R3: 'Shipper', R4: 'Nhân viên vận hành' };
-const actions = { USER_CREATED: 'Tạo tài khoản', USER_ROLE_CHANGED: 'Đổi vai trò', USER_DISABLED: 'Khóa tài khoản', USER_RESTORED: 'Mở khóa tài khoản', PRODUCT_HIDE: 'Ẩn sản phẩm', PRODUCT_RESTORE: 'Mở bán sản phẩm', STOCK_COUNT: 'Kiểm kê tồn kho' };
+const actions = { USER_CREATED: 'Tạo tài khoản', USER_ROLE_CHANGED: 'Đổi vai trò', USER_DISABLED: 'Khóa tài khoản', USER_RESTORED: 'Mở khóa tài khoản', PRODUCT_HIDE: 'Ẩn sản phẩm', PRODUCT_RESTORE: 'Mở bán sản phẩm', PRODUCT_DELETE: 'Xóa sản phẩm', STOCK_COUNT: 'Kiểm kê tồn kho' };
 const fields = { statusId: 'Trạng thái', roleId: 'Vai trò', onHand: 'Tồn kho', reserved: 'Đang giữ thanh toán', quantity: 'Điều chỉnh số lượng', shipperId: 'Mã shipper', fromStatus: 'Trạng thái trước', toStatus: 'Trạng thái sau', status: 'Trạng thái xử lý', returnId: 'Mã yêu cầu trả hàng', returnRequestId: 'Mã yêu cầu trả hàng', refundId: 'Mã hoàn tiền', refundAmount: 'Tiền hoàn', amount: 'Số tiền', deliveryProvider: 'Đơn vị giao hàng', carrier: 'Đơn vị giao hàng', reason: 'Lý do', resellable: 'Có thể bán lại' };
 const dateText = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
 

@@ -5,7 +5,7 @@ import * as catalog from '../../../services/adminCatalogService';
 import CommonUtils from '../../../utils/CommonUtils';
 
 jest.mock('react-router-dom', () => ({ Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a> }), { virtual: true });
-jest.mock('../../../services/adminCatalogService', () => ({ getAdminCatalog: jest.fn(), updateAdminCatalogStatus: jest.fn() }));
+jest.mock('../../../services/adminCatalogService', () => ({ getAdminCatalog: jest.fn(), updateAdminCatalogStatus: jest.fn(), deleteAdminCatalogProduct: jest.fn() }));
 jest.mock('../../../utils/CommonUtils', () => ({ exportExcel: jest.fn() }));
 const product = { id: 1, name: 'Áo sơ mi', statusId: 'S1', priceMin: 100000, priceMax: 150000, variantCount: 4, view: 10, image: 'http://localhost:6969/api/media/product-images/4/123/card', categoryData: { value: 'Áo', code: 'C1' }, brandData: { value: 'DACS', code: 'B1' } };
 const response = (data = [product], extra = {}) => ({ errCode: 0, data, count: 25, page: 1, pageSize: 20, pages: 2, filters: { categories: [{ code: 'C1', value: 'Áo' }], brands: [{ code: 'B1', value: 'DACS' }] }, ...extra });
@@ -89,4 +89,26 @@ test('catalog keeps existing row and thumbnail nodes mounted during refresh and 
     expect(row.querySelector('img')).toBe(image);
     expect(screen.getByRole('button', { name: 'Hiện sản phẩm' })).toBeEnabled();
     expect(row.closest('.table-responsive')).not.toHaveAttribute('inert');
+});
+
+test('admin deletes a product without history after confirming with a reason and the list reloads', async () => {
+    catalog.deleteAdminCatalogProduct.mockResolvedValue({ errCode: 0, data: { id: 1, variants: 1, sizes: 1 } });
+    render(<ManageProduct />); await screen.findByRole('link', { name: 'Áo sơ mi' });
+    const loads = catalog.getAdminCatalog.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa sản phẩm 1' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Xóa sản phẩm #1'); expect(screen.getByRole('dialog')).toHaveTextContent('Áo sơ mi');
+    expect(screen.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Lý do thay đổi'), { target: { value: '  Tạo nhầm  ' } }); fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
+    expect(await screen.findByText('Đã xóa sản phẩm #1.')).toBeInTheDocument();
+    expect(catalog.deleteAdminCatalogProduct).toHaveBeenCalledWith({ id: 1, reason: 'Tạo nhầm' }); expect(catalog.updateAdminCatalogStatus).not.toHaveBeenCalled();
+    await waitFor(() => expect(catalog.getAdminCatalog.mock.calls.length).toBeGreaterThan(loads)); expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a product with order or receipt history is not deleted and the server reason is shown', async () => {
+    catalog.deleteAdminCatalogProduct.mockResolvedValue({ errCode: 2, errMessage: 'Không thể xóa sản phẩm vì đã có 3 phiếu nhập. Hãy dùng "Ẩn sản phẩm" để ngừng bán và giữ lịch sử.' });
+    render(<ManageProduct />); await screen.findByRole('link', { name: 'Áo sơ mi' });
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa sản phẩm 1' }));
+    fireEvent.change(screen.getByLabelText('Lý do thay đổi'), { target: { value: 'Ngừng bán' } }); fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('3 phiếu nhập'); expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Áo sơ mi' })).toBeInTheDocument();
 });

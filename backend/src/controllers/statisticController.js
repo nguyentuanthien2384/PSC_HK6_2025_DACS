@@ -48,6 +48,18 @@ let getStatisticByDay = async (req, res) => {
         })
     }
 }
+let getStatisticByRange = async (req, res) => {
+    try {
+        let data = await statisticService.getStatisticByRange(req.query);
+        return res.status(200).json(data);
+    } catch (error) {
+        console.log(error)
+        return res.status(200).json({
+            errCode: -1,
+            errMessage: 'Error from server'
+        })
+    }
+}
 let getStatisticOverturn = async (req, res) => {
     try {
         let data = await statisticService.getStatisticOverturn(req.query);
@@ -89,6 +101,7 @@ module.exports = {
     getCountStatusOrder: getCountStatusOrder,
     getStatisticByMonth: getStatisticByMonth,
     getStatisticByDay: getStatisticByDay,
+    getStatisticByRange: getStatisticByRange,
     getStatisticOverturn: getStatisticOverturn,
     getStatisticProfit: getStatisticProfit,
     getStatisticStockProduct: getStatisticStockProduct

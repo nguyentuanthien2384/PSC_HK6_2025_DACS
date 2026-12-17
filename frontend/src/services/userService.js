@@ -373,6 +373,9 @@ const getStatisticByMonth = (year) => {
 const getStatisticByDay = (data) => {
     return axios.get(`/api/get-statistic-by-day`, { params: { year: data.year, month: data.month } })
 }
+const getStatisticByRange = (data) => {
+    return axios.get(`/api/get-statistic-by-range`, { params: { fromDate: data.fromDate, toDate: data.toDate } })
+}
 const getStatisticOverturn = (data) => {
     return axios.get(`/api/get-statistic-overturn`, { params: { oneDate: data.oneDate, twoDate: data.twoDate, type: data.type } })
 }
@@ -441,7 +444,7 @@ export {
     deleteAddressUserService, editAddressUserService, getDetailAddressUserByIdService, getAllOrder, getDetailOrder, updateStatusOrderService,
     getAllOrdersByUser, createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getAllCategoryBlogService,
     createNewcommentService, getAllcommentByBlogIdService, ReplycommentService, deletecommentService, getFeatureBlog, getNewBlog, getCountCardStatistic, getCountStatusOrder,
-    getStatisticByMonth, getStatisticByDay, checkPhonenumberEmail, createNewSupplierService, updateSupplierService, deleteSupplierService, getDetailSupplierByIdService,
+    getStatisticByMonth, getStatisticByDay, getStatisticByRange, checkPhonenumberEmail, createNewSupplierService, updateSupplierService, deleteSupplierService, getDetailSupplierByIdService,
     getAllSupplier, createNewReceiptService, getAllReceipt, getDetailReceiptByIdService, deleteReceiptService, updateReceiptService, createNewReceiptDetailService,
     getStatisticOverturn, getStatisticProfit, getProductShopcartService, getDetailUserByEmail, getProductRecommendService,
     getStatisticStockProduct, getExchangeRate, paymentOrderVnpayService, confirmOrderVnpay, paymentOrderVnpaySuccessService
