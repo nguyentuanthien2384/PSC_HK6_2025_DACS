@@ -85,6 +85,48 @@ function createAdminCatalogService(db, options = {}) {
         }
         return { errCode: 0, data: results, changed: results.filter(row => row.outcome === 'changed').length, skipped: results.filter(row => row.outcome === 'skipped').length, failed: results.filter(row => row.outcome === 'failed').length };
     });
-    return { list, updateStatus };
+    // Hard delete is only allowed while the product has no business history; otherwise admins hide it.
+    const usageOf = async (sizeIds, tx) => {
+        if (!sizeIds.length) return [];
+        const where = { productDetailSizeId: { [Op.in]: sizeIds } }, opts = { transaction: tx };
+        const count = (model, query) => model ? model.count({ where: query, ...opts }) : 0;
+        const [receipts, orders, carts, movements, adjustments, sessions] = await Promise.all([
+            count(db.ReceiptDetail, where), count(db.OrderDetail, { productId: { [Op.in]: sizeIds } }), count(db.ShopCart, { productdetailsizeId: { [Op.in]: sizeIds } }),
+            count(db.StockMovement, where), count(db.InventoryAdjustment, where),
+            db.PaymentSession ? db.PaymentSession.findAll({ where: { status: 'PENDING', expiresAt: { [Op.gt]: new Date() } }, attributes: ['checkoutData'], raw: true, ...opts }) : [],
+        ]);
+        const ids = new Set(sizeIds.map(Number));
+        const pending = sessions.filter(session => { try { return (JSON.parse(session.checkoutData).lines || []).some(line => ids.has(Number(line.productId))); } catch { return true; } }).length;
+        return [[receipts, 'phiếu nhập'], [orders, 'dòng đơn hàng'], [carts, 'giỏ hàng'], [movements + adjustments, 'lịch sử kiểm kê/hoàn kho'], [pending, 'phiên thanh toán đang chờ']]
+            .filter(([total]) => Number(total) > 0).map(([total, label]) => `${total} ${label}`);
+    };
+    const remove = (data = {}, actor) => resultOf(async () => {
+        manager(actor);
+        if (!safeId(data.id)) fail('Mã sản phẩm không hợp lệ.');
+        const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
+        if (reason.length < 3 || reason.length > 500) fail('Vui lòng nhập lý do từ 3 đến 500 ký tự.');
+        const id = Number(data.id);
+        return db.sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async tx => {
+            const product = await db.Product.findOne({ where: { id }, transaction: tx, lock: tx.LOCK.UPDATE, raw: false });
+            if (!product) fail('Sản phẩm không còn tồn tại.', 2);
+            const details = await db.ProductDetail.findAll({ where: { productId: id }, attributes: ['id'], transaction: tx, lock: tx.LOCK.UPDATE, raw: true });
+            const detailIds = details.map(detail => Number(detail.id));
+            const sizes = detailIds.length ? await db.ProductDetailSize.findAll({ where: { productdetailId: { [Op.in]: detailIds } }, attributes: ['id'], transaction: tx, lock: tx.LOCK.UPDATE, raw: true }) : [];
+            const sizeIds = sizes.map(size => Number(size.id));
+            const usage = await usageOf(sizeIds, tx);
+            if (usage.length) fail(`Không thể xóa sản phẩm vì đã có ${usage.join(', ')}. Hãy dùng "Ẩn sản phẩm" để ngừng bán và giữ lịch sử.`, 2);
+            if (detailIds.length) {
+                await db.ProductImage.destroy({ where: { productdetailId: { [Op.in]: detailIds } }, transaction: tx });
+                await db.ProductDetailSize.destroy({ where: { productdetailId: { [Op.in]: detailIds } }, transaction: tx });
+                await db.ProductDetail.destroy({ where: { productId: id }, transaction: tx });
+            }
+            if (db.Comment) await db.Comment.destroy({ where: { productId: id }, transaction: tx });
+            const before = { name: product.name, statusId: product.statusId, variants: detailIds.length, sizes: sizeIds.length };
+            await product.destroy({ transaction: tx });
+            await audit(db, { actor, entityType: 'PRODUCT', entityId: id, action: 'PRODUCT_DELETE', summary: reason, before, after: null }, tx);
+            return { errCode: 0, errMessage: 'Đã xóa sản phẩm.', data: { id, variants: detailIds.length, sizes: sizeIds.length } };
+        });
+    });
+    return { list, updateStatus, remove };
 }
 module.exports = { createAdminCatalogService };

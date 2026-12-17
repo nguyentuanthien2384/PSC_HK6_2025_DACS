@@ -160,7 +160,7 @@ npm test
 npm run build
 ```
 
-`npm test` chạy bộ kiểm thử Node.js ở backend và Jest ở frontend. Kiểm thử MySQL là tùy chọn. Dùng terminal riêng và một database đã tạo dành cho kiểm thử, có tên chứa `test` hoặc `integration`.
+`npm test` chạy bộ kiểm thử Node.js ở backend và Jest ở frontend. Bảng tổng hợp số test case theo module, bộ test case sản phẩm và đồ thị thống kê nhiều ngày nằm trong [tài liệu kiểm thử](docs/KIEM_THU.md). Chạy `npm run test:count` để cập nhật số liệu. Kiểm thử MySQL là tùy chọn. Dùng terminal riêng và một database đã tạo dành cho kiểm thử, có tên chứa `test` hoặc `integration`.
 
 <details>
 <summary>Chạy kiểm thử tích hợp MySQL</summary>

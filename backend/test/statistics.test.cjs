@@ -90,3 +90,72 @@ test('stock paginates offset zero, excludes cancelled sales and subtracts pendin
   const result = await s.getStatisticStockProduct({ limit: 10, offset: 0 });
   assert.equal(result.count, 45); assert.equal(result.data[0].onHand, 7); assert.equal(result.data[0].reserved, 2); assert.equal(result.data[0].stock, 5);
 });
+test('range chart rejects missing, malformed, impossible, reversed and over-366-day ranges before touching database', async () => {
+  const s = service({});
+  for (const data of [{}, { fromDate: '2026-10-01' }, { fromDate: '2026/10/01', toDate: '2026-10-02' }, { fromDate: '2026-02-30', toDate: '2026-03-02' },
+    { fromDate: '2026-10-01T00:00:00Z', toDate: '2026-10-02' }, { fromDate: '2026-10-05', toDate: '2026-10-01' }, { fromDate: '2025-01-01', toDate: '2026-01-02' }]) {
+    assert.equal((await s.getStatisticByRange(data)).errCode, 1, JSON.stringify(data));
+  }
+});
+test('range chart accepts a single day and a full 366-day leap year with every empty day filled with zero', async () => {
+  const s = service(fixture());
+  const single = (await s.getStatisticByRange({ fromDate: '2026-10-05', toDate: '2026-10-05' })).data;
+  assert.equal(single.dayCount, 1); assert.deepEqual(single.arrayDayLable, ['05/10']); assert.deepEqual(single.arrayDayValue, [0]);
+  const year = (await s.getStatisticByRange({ fromDate: '2028-01-01', toDate: '2028-12-31' })).data;
+  assert.equal(year.dayCount, 366); assert.equal(year.arrayDayValue.length, 366); assert.ok(year.arrayDayValue.every(value => value === 0));
+  assert.equal(year.days[59].date, '2028-02-29'); assert.equal(year.totalRevenue, 0); assert.equal(year.totalOrders, 0);
+});
+test('range chart buckets many days across month and year boundaries in shop time and sums same-day orders', async () => {
+  const s = service({ ...fixture([
+    { id: 1, deliveredAt: '2026-12-29T17:30:00Z', totalPrice: 100 }, // 30/12 00:30 +07
+    { id: 2, deliveredAt: '2026-12-31T16:59:00Z', totalPrice: 200 }, // 31/12 23:59 +07
+    { id: 3, deliveredAt: '2026-12-31T10:00:00Z', totalPrice: 50 },  // 31/12 17:00 +07
+    { id: 4, deliveredAt: '2026-12-31T17:00:00Z', totalPrice: 300 }, // 01/01 00:00 +07
+    { id: 5, deliveredAt: '2027-01-02T17:00:00Z', totalPrice: 999 }, // 03/01, outside range
+    { id: 6, deliveredAt: null, updatedAt: '2027-01-01T20:00:00Z', totalPrice: 70 }, // legacy row uses update time: 02/01 03:00 +07
+  ]), OrderProduct: { findAll: async options => {
+    const [start, end] = options.where[Op.or][0].deliveredAt[Op.between];
+    assert.equal(start.toISOString(), '2026-12-29T17:00:00.000Z'); assert.equal(end.toISOString(), '2027-01-02T16:59:59.999Z');
+    return [
+      { id: 1, deliveredAt: '2026-12-29T17:30:00Z', totalPrice: 100 }, { id: 2, deliveredAt: '2026-12-31T16:59:00Z', totalPrice: 200 },
+      { id: 3, deliveredAt: '2026-12-31T10:00:00Z', totalPrice: 50 }, { id: 4, deliveredAt: '2026-12-31T17:00:00Z', totalPrice: 300 },
+      { id: 5, deliveredAt: '2027-01-02T17:00:00Z', totalPrice: 999 }, { id: 6, deliveredAt: null, updatedAt: '2027-01-01T20:00:00Z', totalPrice: 70 },
+    ];
+  } } });
+  const data = (await s.getStatisticByRange({ fromDate: '2026-12-30', toDate: '2027-01-02' })).data;
+  assert.equal(data.dayCount, 4);
+  assert.deepEqual(data.arrayDayLable, ['30/12/2026', '31/12/2026', '01/01/2027', '02/01/2027']);
+  assert.deepEqual(data.arrayDayValue, [100, 250, 300, 70]);
+  assert.deepEqual(data.arrayOrderCount, [1, 2, 1, 1]);
+  assert.equal(data.totalRevenue, 720); assert.equal(data.totalOrders, 5);
+});
+test('range chart covers leap day, subtracts refunds per day and keeps gaps between sparse days at zero', async () => {
+  const db = fixture([
+    { id: 1, deliveredAt: '2028-02-28T05:00:00Z', totalPrice: 400 },
+    { id: 2, deliveredAt: '2028-02-29T05:00:00Z', totalPrice: 500 },
+    { id: 3, deliveredAt: '2028-03-10T05:00:00Z', totalPrice: 600 },
+  ]);
+  db.ReturnRequest = { findAll: async () => [{ orderId: 2, amount: 200, resellable: false }] };
+  const data = (await service(db).getStatisticByRange({ fromDate: '2028-02-27', toDate: '2028-03-10' })).data;
+  assert.equal(data.dayCount, 13); assert.equal(data.arrayDayLable[2], '29/02');
+  assert.deepEqual(data.arrayDayValue, [0, 400, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600]);
+  assert.equal(data.totalRevenue, 1300);
+});
+test('range chart stays on shop calendar days when the server runs in a UTC-10 timezone', async () => {
+  const oldTimezone = process.env.TZ;
+  process.env.TZ = 'Pacific/Honolulu';
+  try {
+    const s = service(fixture([{ id: 1, deliveredAt: '2026-10-31T17:30:00Z', totalPrice: 100 }]));
+    const data = (await s.getStatisticByRange({ fromDate: '2026-10-31', toDate: '2026-11-01' })).data;
+    assert.deepEqual(data.arrayDayLable, ['31/10', '01/11']); assert.deepEqual(data.arrayDayValue, [0, 100]);
+  } finally {
+    if (oldTimezone === undefined) delete process.env.TZ; else process.env.TZ = oldTimezone;
+  }
+});
+test('day-of-month chart and range chart agree for every day of a month with orders spread over many days', async () => {
+  const orders = Array.from({ length: 31 }, (_, i) => ({ id: i + 1, deliveredAt: `2026-10-${String(i + 1).padStart(2, '0')}T12:00:00+07:00`, totalPrice: (i + 1) * 1000 }));
+  const s = service(fixture(orders));
+  const byDay = (await s.getStatisticByDay({ year: 2026, month: 10 })).data.arrayDayValue;
+  const byRange = (await s.getStatisticByRange({ fromDate: '2026-10-01', toDate: '2026-10-31' })).data.arrayDayValue;
+  assert.deepEqual(byRange, byDay); assert.equal(byRange[30], 31000);
+});

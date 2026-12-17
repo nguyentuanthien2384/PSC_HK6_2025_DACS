@@ -1,0 +1,148 @@
+# Kiểm thử DACS E-commerce
+
+Tài liệu này tổng hợp số lượng test case (TC) tự động của dự án, bộ TC cho **sản phẩm** và bộ TC cho **đồ thị thống kê nhiều ngày**.
+
+## 1. Cách chạy và cập nhật số liệu
+
+```powershell
+npm test                 # backend (node:test) + frontend (Jest)
+npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
+```
+
+`npm run test:count` đọc mọi file `backend/test/*.test.cjs`, `frontend/src/**/*.test.js` và `scripts/*.test.cjs`, rồi đếm các khai báo `test(...)` / `it(...)`. Mỗi bộ MySQL có một TC rỗng `{ skip: true }` dùng làm chỗ giữ khi không bật `RUN_DB_TESTS`. Các TC này không được tính. Một vài TC sinh ra trong vòng lặp được tính là 1. Chạy lại lệnh sau mỗi lần thêm test để bảng luôn đúng.
+
+## 2. Tổng hợp số lượng TC (cập nhật 17/12/2026)
+
+| Module | Backend | Frontend | Tổng TC | Số file |
+|---|---:|---:|---:|---:|
+| Thống kê & báo cáo | 23 | 17 | 40 | 6 |
+| Sản phẩm & danh mục | 65 | 79 | 144 | 29 |
+| Thanh toán & voucher | 54 | 25 | 79 | 9 |
+| Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
+| Giỏ hàng | 2 | 7 | 9 | 3 |
+| Kho, nhập hàng & nhà cung cấp | 10 | 16 | 26 | 7 |
+| Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
+| Thông báo & chat | 3 | 11 | 14 | 3 |
+| Hạ tầng & tiện ích | 35 | 38 | 73 | 15 |
+| **Tổng** | **296** | **281** | **577** | **100** |
+
+| Loại kiểm thử | Công cụ | Số TC |
+|---|---|---:|
+| Đơn vị / HTTP backend | `node:test`, DB giả lập | 240 |
+| Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
+| Giao diện frontend | Jest + React Testing Library | 281 |
+
+Lần cập nhật này thêm 16 TC:
+
+| File | TC mới | Nội dung |
+|---|---:|---|
+| `backend/test/statistics.test.cjs` | 6 | Đồ thị doanh thu theo khoảng ngày |
+| `backend/test/admin-catalog.test.cjs` | 4 | Xóa sản phẩm |
+| `frontend/src/container/System/Home.test.js` | 4 | Biểu đồ nhiều ngày trên trang thống kê |
+| `frontend/src/container/System/Product/ManageProduct.test.js` | 2 | Nút xóa sản phẩm |
+
+Bảng chi tiết theo từng file: chạy `npm run test:count`.
+
+## 3. Test case cho sản phẩm
+
+Cột **Tự động** ghi file test đang bao phủ TC. Với TC "Thủ công", người kiểm thử làm theo bước trên giao diện bằng tài khoản `admin@demo.dacs.test` sau khi chạy `npm run db:seed:demo`.
+
+### 3.1 Thêm và sửa sản phẩm
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-01 | Thêm sản phẩm hợp lệ | Nhập tên, danh mục, thương hiệu, ảnh, tên biến thể, size, giá gốc 300000, giá bán 250000 | Tạo sản phẩm "Đang bán" kèm 1 biến thể, 1 ảnh, 1 size | Thủ công |
+| SP-02 | Thiếu trường bắt buộc | Bỏ trống lần lượt tên, danh mục, thương hiệu, ảnh, tên biến thể, size | Báo "Vui lòng nhập đầy đủ thông tin sản phẩm.", không tạo dữ liệu | Thủ công |
+| SP-03 | Giá không hợp lệ | Giá âm, rỗng, số thập phân, chữ | Báo "Giá sản phẩm hoặc phí vận chuyển không hợp lệ." | Thủ công |
+| SP-04 | Giá bán lớn hơn giá gốc | Giá gốc 200000, giá bán 250000 | Báo "Giá bán không được vượt quá giá gốc." | Thủ công |
+| SP-05 | Biên: giá bán bằng giá gốc | Giá gốc = giá bán = 200000 | Tạo thành công | Thủ công |
+| SP-06 | Sửa sản phẩm | Đổi tên, danh mục, thương hiệu | Lưu và hiển thị thông tin mới | Thủ công |
+| SP-07 | Sửa thiếu danh mục/thương hiệu | Gửi yêu cầu không có `categoryId` | Báo thiếu tham số, dữ liệu cũ giữ nguyên | Thủ công |
+
+### 3.2 Danh sách sản phẩm trong trang quản trị
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-08 | Tìm theo tên có ký tự đặc biệt | Từ khóa `50%_discount` | Tìm đúng chuỗi, `%` và `_` không thành ký tự đại diện | `admin-catalog.test.cjs` |
+| SP-09 | Lọc ngày tạo | Từ 12/10 đến 13/10; thử 31/02 và từ > đến | Lấy cả hai ngày đầu cuối theo giờ VN; ngày sai bị từ chối | `admin-catalog.test.cjs` |
+| SP-10 | Phân trang | `pageSize` 51, `page` không phải số | Bị từ chối trước khi truy vấn DB | `admin-catalog.test.cjs` |
+| SP-11 | Đổi bộ lọc nhanh / lỗi mạng | Đổi bộ lọc khi yêu cầu cũ chưa xong; ngắt mạng | Kết quả cũ không đè kết quả mới; có nút "Thử lại" | `ManageProduct.test.js` |
+| SP-12 | Xuất Excel | Xuất theo bộ lọc; tên bắt đầu bằng `=`, `+`, `-`, `@`; hơn 5.000 sản phẩm | File đúng bộ lọc; ô không thành công thức; quá 5.000 bị chặn | `ManageProduct.test.js` |
+
+### 3.3 Ẩn / hiện sản phẩm
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-13 | Ẩn một sản phẩm | Bấm "Ẩn sản phẩm", lý do "Tạm ngừng bán" | Trạng thái "Đã ẩn", nhật ký có "Ẩn sản phẩm" | `admin-catalog.test.cjs`, `ManageProduct.test.js` |
+| SP-14 | Lý do không hợp lệ | Rỗng, 2 ký tự, 501 ký tự | Nút xác nhận bị khóa hoặc API báo lỗi | `admin-catalog.test.cjs`, `ManageProduct.test.js` |
+| SP-15 | Ẩn hàng loạt có lỗi một phần | Chọn sản phẩm đang bán, đã ẩn và không tồn tại | Báo riêng số đã đổi, bỏ qua, thất bại và tên từng sản phẩm lỗi | `admin-catalog.test.cjs`, `ManageProduct.test.js` |
+| SP-16 | Lỗi khi ghi nhật ký | Nhật ký không ghi được | Trạng thái sản phẩm được hoàn tác | `admin-catalog.test.cjs` |
+| SP-17 | Sản phẩm đã ẩn ở cửa hàng | Ẩn rồi mở `/shop`, trang chủ, gợi ý | Không hiển thị ở bất kỳ danh sách công khai nào | `home-catalog.test.cjs`, `catalog-performance.test.cjs` |
+
+### 3.4 Xóa sản phẩm (mới)
+
+Admin chỉ xóa hẳn được sản phẩm **chưa phát sinh giao dịch**. Sản phẩm đã có phiếu nhập, đơn hàng, giỏ hàng, lịch sử kiểm kê hoặc phiên thanh toán đang chờ thì không xóa được, để báo cáo doanh thu và tồn kho không bị sai. Trường hợp này hệ thống nêu lý do và gợi ý dùng "Ẩn sản phẩm".
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-18 | Xóa sản phẩm chưa có lịch sử | Tạo sản phẩm mới (SP-01), bấm "Xóa", nhập lý do "Tạo nhầm" | Xóa sản phẩm cùng biến thể, size, ảnh, bình luận; nhật ký có "Xóa sản phẩm"; danh sách tải lại | `admin-catalog.test.cjs`, `ManageProduct.test.js` |
+| SP-19 | Sản phẩm đã nhập kho | Sản phẩm có phiếu nhập | Không xóa; báo "Không thể xóa sản phẩm vì đã có N phiếu nhập… Hãy dùng "Ẩn sản phẩm"…" | `admin-catalog.test.cjs`, `ManageProduct.test.js` |
+| SP-20 | Sản phẩm có đơn, giỏ, kiểm kê, thanh toán chờ | Lần lượt từng loại lịch sử | Không xóa; thông báo nêu đúng loại và số lượng | `admin-catalog.test.cjs` |
+| SP-21 | Sản phẩm đã bị xóa ở tab khác | Xóa lại id cũ | Báo "Sản phẩm không còn tồn tại." | `admin-catalog.test.cjs` |
+| SP-22 | Lỗi khi ghi nhật ký xóa | Nhật ký không ghi được | Toàn bộ thao tác hoàn tác, không mất dữ liệu | `admin-catalog.test.cjs` |
+| SP-23 | Thiếu lý do / id sai | Lý do rỗng; id `abc`, `-1` | Bị từ chối trước khi truy vấn DB | `admin-catalog.test.cjs` |
+
+### 3.5 Biến thể, kích thước và ảnh
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-24 | Xóa biến thể/size đã có lịch sử | Biến thể có tồn kho hoặc đơn | Không xóa; thông báo hiện **lý do từ server** thay cho thông báo chung | `integration.test.cjs` (MySQL) + Thủ công |
+| SP-25 | Xóa ảnh / size / biến thể | Bấm "Xóa", chọn Hủy rồi chọn OK | Hủy thì không gọi API; OK thì xóa và tải lại danh sách | Thủ công |
+| SP-26 | Danh sách biến thể, ảnh | Phân trang; id không hợp lệ | Chỉ tải trang đang xem; id sai không truy vấn | `product-detail-list.test.cjs`, `ManageProductImage.test.js` |
+| SP-27 | Ảnh sản phẩm | Ảnh WebP thu nhỏ, ảnh đã sửa, đường dẫn lạ | Có cache và ETag; ảnh sửa có URL mới; URL ngoài bị từ chối | `product-media.test.cjs` |
+
+### 3.6 Cửa hàng, chi tiết sản phẩm và tồn kho
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-28 | Tìm, lọc, sắp xếp | Đổi từ khóa, danh mục, thương hiệu, sắp xếp ở trang 2 | Về trang 1; giữ các bộ lọc còn lại; yêu cầu cũ bị hủy | `MainShop.test.js` |
+| SP-29 | Bộ lọc danh mục/thương hiệu | Có mã không còn sản phẩm đang bán | Chỉ hiện mã đang dùng | `catalog-filters.test.cjs` |
+| SP-30 | Sắp xếp theo giá | Nhiều trang sản phẩm | Sắp xếp toàn bộ trước khi phân trang | `catalog-performance.test.cjs` |
+| SP-31 | Biến thể hết hàng | Mở sản phẩm có biến thể đầu hết hàng | Tự chọn biến thể còn hàng; hết hàng thì khóa nút mua | `InfoDetailProduct.test.js` |
+| SP-32 | Đổi size / biến thể | Chọn size khác | Số lượng về 1, giới hạn theo tồn của size mới | `InfoDetailProduct.test.js` |
+| SP-33 | Khách chưa đăng nhập thêm vào giỏ | Bấm "Thêm vào giỏ" | Yêu cầu đăng nhập, không gửi API | `InfoDetailProduct.test.js` |
+| SP-34 | Dữ liệu gửi khi thêm giỏ | Thêm hợp lệ | Chỉ gửi id size và số lượng, không gửi giá | `InfoDetailProduct.test.js` |
+| SP-35 | Lượt xem | Mở trang chi tiết | Lượt xem tăng 1 lần | `product-detail-list.test.cjs` |
+| SP-36 | Mô tả sản phẩm an toàn | Mô tả có `<script>`, `onclick`, link `javascript:` | Bị loại bỏ; giữ ảnh, tiêu đề, link HTTPS | `productDescription.test.js` |
+| SP-37 | Tồn kho có thể bán | Nhập 10, bán 3, đơn hủy 4, giữ thanh toán 2 | Tồn thực 7, có thể bán 5 | `statistics.test.cjs`, `catalog-stock.test.cjs` |
+
+### 3.7 Đánh giá và phân quyền
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| SP-38 | Quyền đánh giá | Khách chưa mua; khách đã nhận đúng size | Chỉ người đã nhận hàng được đánh giá, mỗi người 1 lần | `product-reviews.test.cjs`, `ReviewProduct.test.js` |
+| SP-39 | Dữ liệu đánh giá | 0 sao, 6 sao, 3.5 sao, nội dung toàn khoảng trắng | Bị từ chối, không ghi DB | `product-reviews.test.cjs`, `ReviewProduct.test.js` |
+| SP-40 | Phân quyền quản lý sản phẩm | Nhân viên R4, shipper R3, khách R2 gọi API danh sách / ẩn / xóa | HTTP 403; giao diện báo "Trang dành cho chủ cửa hàng" | `admin-catalog.test.cjs`, `admin-accounts.integration.test.cjs` |
+
+**Tổng: 40 TC sản phẩm.** 31 TC có test tự động và 9 TC kiểm thủ công: SP-01 đến SP-07, SP-24 (một phần) và SP-25.
+
+## 4. Test case đồ thị thống kê nhiều ngày
+
+Trang **Thống kê** (`/system/home`) có thêm biểu đồ **Doanh thu theo khoảng ngày**. Người dùng chọn từ ngày đến ngày, tối đa 366 ngày. Mỗi ngày có một cột doanh thu và một đường số đơn giao thành công. Ngày không có đơn hiện 0. API là `GET /api/get-statistic-by-range?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` và chỉ admin (R1) được gọi.
+
+| ID | Tình huống | Dữ liệu | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| TK-01 | Mặc định | Mở trang | Hiện 30 ngày gần nhất | `Home.test.js` |
+| TK-02 | Một ngày | 05/10/2026 → 05/10/2026 | 1 cột | `statistics.test.cjs` |
+| TK-03 | Qua tháng và qua năm | 30/12/2026 → 02/01/2027 | 4 cột, nhãn có năm; đơn 23:59 ngày 31/12 và 00:00 ngày 01/01 nằm đúng ngày | `statistics.test.cjs`, `Home.test.js` |
+| TK-04 | Nhiều đơn cùng ngày | 2 đơn ngày 31/12 | Cộng dồn doanh thu, số đơn = 2 | `statistics.test.cjs` |
+| TK-05 | Năm nhuận | 27/02/2028 → 10/03/2028 | Có ngày 29/02; ngày trống = 0 | `statistics.test.cjs` |
+| TK-06 | Cả năm nhuận (biên trên) | 01/01/2028 → 31/12/2028 | 366 cột | `statistics.test.cjs`, `Home.test.js` |
+| TK-07 | Quá 366 ngày | 01/01/2025 → 02/01/2026 | Báo "Khoảng thống kê tối đa 366 ngày.", không gọi API | `statistics.test.cjs`, `Home.test.js` |
+| TK-08 | Từ ngày > đến ngày | 05/10 → 01/10 | Báo lỗi, xóa biểu đồ cũ | `statistics.test.cjs`, `Home.test.js` |
+| TK-09 | Ngày sai / thiếu | 30/02, định dạng `2026/10/01`, bỏ trống | Báo ngày không hợp lệ | `statistics.test.cjs`, `Home.test.js` |
+| TK-10 | Hoàn tiền | Đơn 500000 hoàn 200000 | Ngày đó ghi 300000 | `statistics.test.cjs` |
+| TK-11 | Máy chủ khác múi giờ | Server chạy UTC-10 | Vẫn chia ngày theo giờ VN (UTC+7) | `statistics.test.cjs` |
+| TK-12 | Khớp biểu đồ theo tháng | Tháng 10/2026, mỗi ngày 1 đơn | Biểu đồ khoảng ngày = biểu đồ ngày trong tháng | `statistics.test.cjs` |
+
+**Kiểm thử thủ công với dữ liệu nhiều ngày:** chạy `npm run db:seed:activity`. Lệnh này tạo 1.200 đơn đã giao trong 365 ngày tính đến lúc nạp. Ngày nào cũng có ít nhất 1 đơn, và các tháng gần đây có nhiều đơn hơn. Đăng nhập `admin@demo.dacs.test`, mở **Thống kê** và thử lần lượt: 30 ngày gần nhất, một khoảng qua hai tháng, cả năm trước (365 hoặc 366 ngày), rồi một khoảng 367 ngày. Đối chiếu tổng doanh thu của một tháng với biểu đồ "doanh thu theo từng ngày trong tháng" và trang **Doanh thu** cho cùng tháng.

@@ -12,7 +12,7 @@ import {
   ArcElement
 } from 'chart.js';
 import { Line, Pie, Bar } from 'react-chartjs-2';
-import { getCountCardStatistic, getCountStatusOrder, getStatisticByMonth, getStatisticByDay } from '../../services/userService'
+import { getCountCardStatistic, getCountStatusOrder, getStatisticByMonth, getStatisticByDay, getStatisticByRange } from '../../services/userService'
 import moment from 'moment'
 import { Link } from 'react-router-dom';
 import DatePicker from "react-datepicker";
@@ -51,6 +51,25 @@ let getOptions = (title) => {
 
 
 
+export const MAX_RANGE_DAYS = 366;
+const shopToday = () => moment().utcOffset(420);
+export const defaultRange = () => ({ fromDate: shopToday().subtract(29, 'days').format('YYYY-MM-DD'), toDate: shopToday().format('YYYY-MM-DD') });
+// Same rules as the backend so invalid ranges never reach the API.
+export const rangeError = ({ fromDate, toDate }) => {
+  if (!fromDate || !toDate) return 'Vui lòng chọn đủ từ ngày và đến ngày.';
+  const from = moment.utc(fromDate, 'YYYY-MM-DD', true), to = moment.utc(toDate, 'YYYY-MM-DD', true);
+  if (!from.isValid() || !to.isValid()) return 'Ngày thống kê không hợp lệ.';
+  if (from.isAfter(to)) return 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.';
+  if (to.diff(from, 'days') + 1 > MAX_RANGE_DAYS) return `Khoảng thống kê tối đa ${MAX_RANGE_DAYS} ngày.`;
+  return '';
+};
+const rangeOptions = {
+  responsive: true,
+  interaction: { mode: 'index', intersect: false },
+  plugins: { legend: { position: 'top' }, title: { display: true, text: 'Doanh thu và số đơn giao thành công theo từng ngày' } },
+  scales: { y: { position: 'left', beginAtZero: true, title: { display: true, text: 'Doanh thu (VNĐ)' } }, y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'Số đơn' } } },
+};
+
 const Home = () => {
   const [errors, setErrors] = useState({});
   const versions = useRef({});
@@ -80,7 +99,10 @@ const Home = () => {
   const [type, settype] = useState('month')
   const [month, setmonth] = useState(new Date());
   const [year, setyear] = useState(new Date());
+  const [range, setRange] = useState(defaultRange);
+  const [StatisticByRange, setStatisticByRange] = useState({});
   useEffect(() => {
+    loadStatisticByRange(range)
     loadCountCard()
     loadStatusOrder()
     loadStatisticOrderByMonth(moment(year).format("YYYY"))
@@ -141,11 +163,24 @@ const Home = () => {
 
     ],
   };
+  const dataRange = {
+    labels: StatisticByRange.arrayDayLable || [],
+    datasets: [
+      { type: 'bar', label: 'Doanh thu', data: StatisticByRange.arrayDayValue || [], backgroundColor: 'rgba(53, 162, 235, 0.5)', yAxisID: 'y' },
+      { type: 'line', label: 'Số đơn', data: StatisticByRange.arrayOrderCount || [], borderColor: 'rgb(255, 99, 132)', backgroundColor: 'rgba(255, 99, 132, 0.5)', yAxisID: 'y1' },
+    ],
+  };
+  let loadStatisticByRange = async (value) => {
+    const invalid = rangeError(value);
+    if (invalid) { versions.current.range = (versions.current.range || 0) + 1; setStatisticByRange({}); setErrors(previous => ({ ...previous, range: invalid })); return; }
+    await loadReport('range', () => getStatisticByRange(value), setStatisticByRange);
+  }
   let loadCountCard = async () => {
     await loadReport('cards', getCountCardStatistic, setCountCard);
   }
 
   let loadStatusOrder = async () => {
+    if (type == 'day' && (!startDate || !endDate)) { setErrors(previous => ({ ...previous, status: 'Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc.' })); return; }
 
     await loadReport('status', () => getCountStatusOrder({
       oneDate: type == 'day' ? startDate : DateTime,
@@ -315,6 +350,26 @@ const Home = () => {
         </div>
 
       </div>
+      <section className='row mt-4' aria-labelledby="range-chart-title">
+        <div className='col-sm-11'>
+          <h2 id="range-chart-title" className="h5">Doanh thu theo khoảng ngày (tối đa {MAX_RANGE_DAYS} ngày)</h2>
+          <form className="form-row align-items-end" onSubmit={event => { event.preventDefault(); loadStatisticByRange(range); }}>
+            <div className="form-group col-md-3">
+              <label htmlFor="range-from">Từ ngày</label>
+              <input id="range-from" type="date" className="form-control" value={range.fromDate} onChange={event => setRange(previous => ({ ...previous, fromDate: event.target.value }))} />
+            </div>
+            <div className="form-group col-md-3">
+              <label htmlFor="range-to">Đến ngày</label>
+              <input id="range-to" type="date" className="form-control" value={range.toDate} onChange={event => setRange(previous => ({ ...previous, toDate: event.target.value }))} />
+            </div>
+            <div className="form-group col-md-3">
+              <button type="submit" className="btn btn-primary">Xem biểu đồ</button>
+            </div>
+          </form>
+          {StatisticByRange.dayCount > 0 && <p role="status">{StatisticByRange.dayCount} ngày · Tổng doanh thu {Number(StatisticByRange.totalRevenue || 0).toLocaleString('vi-VN')} ₫ · {StatisticByRange.totalOrders || 0} đơn giao thành công</p>}
+          <Bar options={rangeOptions} data={dataRange} />
+        </div>
+      </section>
     </div>
   )
 }

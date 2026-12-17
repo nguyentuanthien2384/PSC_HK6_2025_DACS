@@ -35,6 +35,7 @@ let initwebRoutes = (app) => {
     router.post('/api/admin/inventory/count', middlewareControllers.verifyTokenAdmin, adminInventoryController.countStock);
     router.get('/api/admin/catalog', middlewareControllers.verifyTokenOwner, adminCatalogController.list);
     router.post('/api/admin/catalog/status', middlewareControllers.verifyTokenOwner, adminCatalogController.updateStatus);
+    router.post('/api/admin/catalog/delete', middlewareControllers.verifyTokenOwner, adminCatalogController.remove);
     router.get('/api/admin/accounts', middlewareControllers.verifyTokenOwner, adminAccountController.list);
     router.post('/api/admin/accounts/change', middlewareControllers.verifyTokenOwner, adminAccountController.change);
     router.get('/api/admin/audit', middlewareControllers.verifyTokenOwner, adminAccountController.audit);
@@ -232,6 +233,7 @@ let initwebRoutes = (app) => {
     router.get('/api/get-count-status-order', middlewareControllers.verifyTokenOwner, statisticController.getCountStatusOrder)
     router.get('/api/get-statistic-by-month', middlewareControllers.verifyTokenOwner, statisticController.getStatisticByMonth)
     router.get('/api/get-statistic-by-day', middlewareControllers.verifyTokenOwner, statisticController.getStatisticByDay)
+    router.get('/api/get-statistic-by-range', middlewareControllers.verifyTokenOwner, statisticController.getStatisticByRange)
     router.get('/api/get-statistic-overturn', middlewareControllers.verifyTokenOwner, statisticController.getStatisticOverturn)
     router.get('/api/get-statistic-revenue', middlewareControllers.verifyTokenOwner, statisticController.getStatisticOverturn)
     router.get('/api/get-statistic-profit', middlewareControllers.verifyTokenOwner, statisticController.getStatisticProfit)

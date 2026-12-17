@@ -12,18 +12,17 @@ const ManageProductDetail = () => {
     const { id } = useParams()
     const { data: dataProductDetail, count, page: numberPage, setPage, loading, error, reload } = usePagedAdminList(getAllProductDetailByIdService, { id });
     let handleDeleteProductDetail = async (productdetailId) => {
-        let response = await DeleteProductDetailService({
-            data: {
-                id: productdetailId
+        if (!window.confirm('Xóa chi tiết sản phẩm này cùng ảnh và kích thước của nó?')) return;
+        try {
+            let response = await DeleteProductDetailService({ data: { id: productdetailId } })
+            if (response && response.errCode === 0) {
+                toast.success("Xóa chi tiết sản phẩm thành công !")
+                reload();
+            } else {
+                toast.error(response?.errMessage || "Xóa chi tiết sản phẩm thất bại")
             }
-        })
-        if (response && response.errCode === 0) {
-            toast.success("Xóa chi tiết sản phẩm thành công !")
-
-            reload();
-
-        } else {
-            toast.error("Xóa sản phẩm thất bại")
+        } catch (caught) {
+            toast.error(caught.message || "Xóa chi tiết sản phẩm thất bại")
         }
     }
     let handleChangePage = number => { if (!loading) setPage(number.selected); };
@@ -67,7 +66,7 @@ const ManageProductDetail = () => {
                                                     &nbsp; &nbsp;
                                                     <Link to={`/system/home/update-product-detail/${item.id}`}>Edit</Link>
                                                     &nbsp; &nbsp;
-                                                    <span onClick={() => handleDeleteProductDetail(item.id)} style={{ color: '#0E6DFE', cursor: 'pointer' }}   >Delete</span>
+                                                    <button type="button" className="btn btn-link p-0" disabled={loading} onClick={() => handleDeleteProductDetail(item.id)}>Delete</button>
 
                                                 </td>
                                             </tr>
