@@ -13,7 +13,8 @@ instance.interceptors.request.use((config) => {
   const target = new URL(config.url, config.baseURL || API_BASE_URL);
   const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
   const token = getToken();
-  if (token && target.origin === apiOrigin) {
+  // Public catalog reads go out without a token so the CDN can answer them for every shopper.
+  if (token && target.origin === apiOrigin && !config.skipAuth) {
     config.headers.authorization = `Bearer ${token}`;
   } else {
     delete config.headers.authorization;

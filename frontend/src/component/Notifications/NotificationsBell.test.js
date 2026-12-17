@@ -133,7 +133,7 @@ test('when the server supports sockets the bell subscribes once and refreshes on
     operations.getNotifications.mockResolvedValue({ ...result(), socketAvailable: true });
     const view = render(<NotificationsBell />);
     await screen.findByRole('button', { name: 'Thông báo, 3 chưa đọc' });
-    expect(socketIOClient.connect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(socketIOClient.connect).toHaveBeenCalledTimes(1));
     expect(socketIOClient.connect).toHaveBeenCalledWith('http://api.test', { auth: { token: 'token-1' } });
     act(() => mockSocket.handlers.notification({ orderId: 12 }));
     expect(operations.notifyNotificationsChanged).toHaveBeenCalled();

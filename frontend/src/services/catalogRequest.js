@@ -6,9 +6,9 @@ const cancelled = () => Object.assign(new Error('Request cancelled'), { name: 'A
 
 // Share in-flight reads and a single short-lived startup preload, scoped to
 // the current account. Later visits fetch again and mutations can bypass older reads.
-export function readRequest(url, { params = {}, signal, fresh = false, preload = false } = {}) {
+export function readRequest(url, { params = {}, signal, fresh = false, preload = false, anonymous = false } = {}) {
     if (signal?.aborted) return Promise.reject(cancelled());
-    const key = JSON.stringify([url, getToken(), Object.entries(params).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))]);
+    const key = JSON.stringify([url, anonymous ? null : getToken(), Object.entries(params).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))]);
     let entry = fresh ? undefined : pending.get(key);
     const evict = () => {
         clearTimeout(entry.preloadTimer);
@@ -19,7 +19,7 @@ export function readRequest(url, { params = {}, signal, fresh = false, preload =
         const controller = new AbortController();
         entry = { controller, subscribers: new Set() };
         pending.set(key, entry);
-        entry.request = Promise.resolve().then(() => axios.get(url, { params, signal: controller.signal }));
+        entry.request = Promise.resolve().then(() => axios.get(url, { params, signal: controller.signal, ...(anonymous ? { skipAuth: true } : {}) }));
         entry.request.then(() => { if (!entry.preloadTimer) evict(); }, evict);
     }
     if (preload) {
@@ -61,3 +61,5 @@ export function readRequest(url, { params = {}, signal, fresh = false, preload =
 }
 
 export const readCatalog = readRequest;
+// Shared, cacheable storefront data that is identical for every visitor.
+export const readPublic = (url, options = {}) => readRequest(url, { ...options, anonymous: true });

@@ -35,7 +35,7 @@ let getAllProductAdmin = async (req, res) => {
 let getAllProductUser = async (req, res) => {
     try {
         let data = await productService.getAllProductUser(req.query);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({
@@ -69,7 +69,7 @@ let ActiveProduct = async (req, res) => {
 let getDetailProductById = async (req, res) => {
     try {
         let data = await productService.getDetailProductById(req.query.id, req.user);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

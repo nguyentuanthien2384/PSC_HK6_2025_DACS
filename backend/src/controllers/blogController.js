@@ -28,7 +28,7 @@ let getDetailBlogById = async (req, res) => {
 let getAllBlog = async (req, res) => {
     try {
         let data = await blogService.getAllBlog(req.query);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({
@@ -64,7 +64,7 @@ let deleteBlog = async (req, res) => {
 let getFeatureBlog = async (req, res) => {
     try {
         let data = await blogService.getFeatureBlog(req.query);
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

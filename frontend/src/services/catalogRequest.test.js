@@ -1,4 +1,4 @@
-import { readCatalog, readRequest } from './catalogRequest';
+import { readCatalog, readPublic, readRequest } from './catalogRequest';
 import axios from '../axios';
 import { setAuth } from '../utils/token';
 
@@ -126,4 +126,21 @@ test('cancelling an obsolete read aborts only its transport after a fresh read r
     old.reject(Object.assign(new Error('Cancelled'), { code: 'ERR_CANCELED' }));
     current.resolve({ errCode: 0 });
     await expect(freshRead).resolves.toEqual({ errCode: 0 });
+});
+
+test('public storefront reads skip the token and are shared across accounts so the CDN can cache them', async () => {
+    axios.get.mockResolvedValue({ errCode: 0 });
+    const network = deferred();
+    axios.get.mockReturnValueOnce(network.promise);
+    setAuth('account-a', { id: 1 });
+    const a = readPublic('/api/get-all-product-user', { params: { limit: 12 } });
+    setAuth('account-b', { id: 2 });
+    const b = readPublic('/api/get-all-product-user', { params: { limit: 12 } });
+    await tick(); await tick();
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledWith('/api/get-all-product-user', expect.objectContaining({ skipAuth: true, params: { limit: 12 } }));
+    network.resolve({ errCode: 0, data: [] });
+    await Promise.all([a, b]);
+    await readCatalog('/api/private', {});
+    expect(axios.get.mock.calls.at(-1)[1].skipAuth).toBeUndefined();
 });

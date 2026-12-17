@@ -6,7 +6,7 @@ const { sendPublicCollection } = require('../src/utils/publicCollection');
 
 test('only successful anonymous homepage collections opt into shared caching', () => {
     for (const [token, errCode, expected] of [
-        ['', 0, 'public, max-age=15, s-maxage=30'],
+        ['', 0, 'public, max-age=15, s-maxage=60, stale-while-revalidate=300'],
         ['Bearer test', 0, 'private, no-store'],
         ['', -1, 'private, no-store'],
     ]) {

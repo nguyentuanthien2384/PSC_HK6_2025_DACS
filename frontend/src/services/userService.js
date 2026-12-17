@@ -1,5 +1,8 @@
 import axios from "../axios";
-import { readCatalog, readRequest } from './catalogRequest';
+import { readCatalog, readPublic, readRequest } from './catalogRequest';
+import { getUser } from '../utils/token';
+// Staff may preview hidden products, so only their detail reads carry the token.
+const isStaff = () => ['R1', 'R4'].includes(getUser()?.roleId);
 const deleteConfig = (payload) => payload && Object.prototype.hasOwnProperty.call(payload, "data") ? payload : { data: payload };
 
 //==================USER==========================//
@@ -31,7 +34,7 @@ const handleChangePassword = (data) => {
 //===============ALL CODE========================//
 const getAllCodeService = (type, { activeCatalog = false, signal } = {}) => {
     const params = { type, ...(activeCatalog === true ? { activeCatalog: true } : {}) };
-    return activeCatalog ? readCatalog('/api/get-all-code', { params, signal }) : axios.get('/api/get-all-code', { params, signal });
+    return activeCatalog ? readPublic('/api/get-all-code', { params, signal }) : axios.get('/api/get-all-code', { params, signal });
 
 }
 const getAllCategoryBlogService = (type, { signal } = {}) => {
@@ -67,7 +70,7 @@ const CreateNewProduct = (data) => {
     return axios.post(`/api/create-new-product`, data)
 }
 const getAllProductUser = (data) => {
-    return readCatalog(`/api/get-all-product-user`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
+    return readPublic(`/api/get-all-product-user`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
 
 }
 const getAllProductAdmin = (data) => {
@@ -75,7 +78,7 @@ const getAllProductAdmin = (data) => {
 
 }
 const getDetailProductByIdService = (id, { signal, preload } = {}) => {
-    return readCatalog('/api/get-detail-product-by-id', { signal, preload, params: { id } })
+    return readRequest('/api/get-detail-product-by-id', { signal, preload, params: { id }, anonymous: !isStaff() })
 }
 const UpdateProductService = (data) => {
     return axios.put(`/api/update-product`, data)
@@ -126,10 +129,10 @@ const DeleteProductDetailSizeService = (data) => {
     return axios.delete(`/api/delete-product-detail-size`, deleteConfig(data))
 }
 const getProductFeatureService = (limit, { signal, preload } = {}) => {
-    return readCatalog(`/api/get-product-feature`, { signal, preload, params: { limit: limit } })
+    return readPublic(`/api/get-product-feature`, { signal, preload, params: { limit: limit } })
 }
 const getProductNewService = (limit, { signal, preload } = {}) => {
-    return readCatalog(`/api/get-product-new`, { signal, preload, params: { limit: limit } })
+    return readPublic(`/api/get-product-new`, { signal, preload, params: { limit: limit } })
 }
 const getProductRecommendService = (data) => {
     return readCatalog(`/api/get-product-recommend`, { signal: data.signal, params: { userId: data.userId, limit: data.limit } })
@@ -148,7 +151,7 @@ const getDetailBannerByIdService = (id) => {
     return axios.get(`/api/get-detail-banner`, { params: { id: id } })
 }
 const getAllBanner = (data) => {
-    return readCatalog(`/api/get-all-banner`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, keyword: data.keyword, includeCount: data.includeCount } })
+    return readPublic(`/api/get-all-banner`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, keyword: data.keyword, includeCount: data.includeCount } })
 }
 export const getHomeBanners = (options) => getAllBanner({ limit: 6, includeCount: false, ...options });
 //=================BLOG=========================//
@@ -165,13 +168,13 @@ const getDetailBlogByIdService = (id, { signal } = {}) => {
     return readRequest(`/api/get-detail-blog`, { signal, params: { id } })
 }
 const getAllBlog = (data) => {
-    return readRequest(`/api/get-all-blog`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, subjectId: data.subjectId, keyword: data.keyword } })
+    return readPublic(`/api/get-all-blog`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, subjectId: data.subjectId, keyword: data.keyword } })
 }
 const getFeatureBlog = (limit, { signal } = {}) => {
-    return readRequest(`/api/get-feature-blog`, { signal, params: { limit } })
+    return readPublic(`/api/get-feature-blog`, { signal, params: { limit } })
 }
 const getNewBlog = (limit, { signal } = {}) => {
-    return readCatalog(`/api/get-new-blog`, { signal, params: { limit: limit } })
+    return readPublic(`/api/get-new-blog`, { signal, params: { limit: limit } })
 }
 //===================TYPESHIP=====================//
 const createNewTypeShipService = (data) => {

@@ -79,9 +79,11 @@ test('controller forwards optional storefront scope and preserves existing respo
     const controller = loadSource('controllers/allcodeController.js', { '../services/allcodeService': {
         async getAllCodeService(...args) { received = args; return result; },
     } });
-    const response = { status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-    await controller.getAllCodeService({ query: { type: 'BRAND', activeCatalog: 'true' } }, response);
+    const response = { headers: {}, vary() {}, set(key, value) { this.headers[key] = value; return this; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+    await controller.getAllCodeService({ query: { type: 'BRAND', activeCatalog: 'true' }, get: () => undefined }, response);
     assert.deepEqual(received, ['BRAND', { activeCatalog: 'true' }]);
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body, result);
+    // Storefront filters are shared by every visitor, so the CDN may cache them.
+    assert.match(response.headers['Cache-Control'], /s-maxage=60/);
 });

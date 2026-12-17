@@ -46,3 +46,21 @@ npm run build:vercel
 ```
 
 Frontend trên Vercel gửi API về cùng domain. Chat khách hàng và quản trị gửi tin qua HTTP và kiểm tra tin mới mỗi 5 giây khi trang đang hiển thị. Khi chạy local bằng `npm start`, Socket.IO báo tin mới ngay khi có thay đổi. Vercel Functions giới hạn mỗi request body ở 4,5 MB. [Giới hạn Vercel Functions](https://vercel.com/docs/functions/limitations)
+
+## Tốc độ tải trang
+
+Các thiết lập dưới đây giúp trang chủ, trang cửa hàng và trang sản phẩm tải nhanh hơn trên Vercel.
+
+1. **Chạy migration index.** Migration `zzzzzzzzzzzzz-20261217-catalog-performance-indexes.js` thêm index cho các cột khóa ngoại của sản phẩm, biến thể, ảnh, tồn kho và bình luận. Thiếu các index này, mỗi truy vấn danh sách phải quét cả bảng ảnh. Migration chạy lại an toàn: index đã có sẽ được bỏ qua. Chạy bằng lệnh migration ở mục "Chuẩn bị MySQL".
+2. **Đặt MySQL cùng khu vực với function.** `vercel.json` chạy function ở `fra1` (Frankfurt). Nếu dịch vụ Aiven ở khu vực khác (ví dụ Singapore), mỗi truy vấn tốn thêm khoảng 150–300 ms đi về. Chọn Aiven ở Frankfurt, hoặc đổi `regions` trong `vercel.json` sang khu vực gần database.
+3. **Ảnh và dữ liệu công khai được CDN giữ lại.**
+   - Ảnh `/api/media/...` có phiên bản trong URL, nên CDN của Vercel giữ một năm. Mỗi ảnh chỉ phải xử lý bằng sharp một lần cho mỗi khu vực, thay vì mỗi lượt khách mới.
+   - Danh sách sản phẩm, chi tiết sản phẩm, banner, bài viết và bộ lọc được CDN giữ 60 giây. Sau đó CDN vẫn trả bản cũ tối đa 5 phút trong khi lấy bản mới ở nền.
+   - Khách đã đăng nhập vẫn dùng chung bản cache này, vì các request công khai không gửi token. Riêng nhân viên và quản trị viên luôn nhận dữ liệu mới nhất.
+   - Vì trang chi tiết được cache, lượt xem chỉ được đếm khi CDN lấy bản mới, nên số lượt xem thấp hơn thực tế.
+4. **Kiểm tra sau khi deploy.** Chạy lệnh dưới đây hai lần. Lần hai, cột `cdn` và `imageCdn` phải là `HIT` hoặc `STALE`.
+
+```powershell
+$env:BENCHMARK_API_URL='https://<domain>'
+npm --prefix backend run benchmark:catalog
+```

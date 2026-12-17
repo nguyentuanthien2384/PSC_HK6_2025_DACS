@@ -27,7 +27,9 @@ function databaseConfig(prefix = '') {
     logging: false,
     query: { raw: true },
     timezone: '+07:00',
-    pool: { max: Number.isInteger(poolMax) && poolMax > 0 ? poolMax : defaultPoolMax, min: 0, acquire: 10000, idle: 10000 },
+    // On Vercel a warm instance reuses its TLS connection to MySQL for a minute instead of
+    // reconnecting after 10 s of inactivity; every reconnect costs several cross-region round trips.
+    pool: { max: Number.isInteger(poolMax) && poolMax > 0 ? poolMax : defaultPoolMax, min: 0, acquire: 10000, idle: vercel ? 60000 : 10000 },
     retry: { max: 0 },
   };
 }

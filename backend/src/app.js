@@ -21,8 +21,9 @@ function createApp() {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   }));
-  app.use(compression());
+  // WebP/JPEG are already compressed; serve them before gzip so the CPU goes to API JSON only.
   app.get('/api/media/:type/:id/:version/:variant', require('./controllers/productMediaController'));
+  app.use(compression());
   app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
   app.get('/api/health', async (req, res) => {

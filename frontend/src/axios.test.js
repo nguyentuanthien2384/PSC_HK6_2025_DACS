@@ -32,6 +32,12 @@ test.each([
     }
 });
 
+test("public catalog reads marked skipAuth never carry the shopper token", () => {
+    setAuth("token1", { id: 1 });
+    expect(request({ url: "/api/get-all-product-user", headers: {}, skipAuth: true }).headers.authorization).toBeUndefined();
+    expect(request({ url: "/api/get-all-order-by-user", headers: {} }).headers.authorization).toBe("Bearer token1");
+});
+
 test("request interceptor reads token added after importing the API client", () => {
     expect(request({ url: "/api/me", headers: {} }).headers.authorization).toBeUndefined();
     setAuth("token1", { id: 1 });

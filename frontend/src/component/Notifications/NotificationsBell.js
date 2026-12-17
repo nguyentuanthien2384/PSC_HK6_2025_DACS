@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import socketIOClient from 'socket.io-client';
 import { API_BASE_URL } from '../../axios';
 import { getToken } from '../../utils/token';
 import { getNotifications, readNotification, readAllNotifications, notifyNotificationsChanged } from '../../services/notificationService';
@@ -39,10 +38,15 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
             setCount(Math.max(0, Number(response.unreadCount) || 0));
             setBadgeError(false);
             // The server pushes 'notification' when an order changes; polling stays as the fallback.
+            // socket.io-client is loaded on demand so it stays out of the main storefront bundle.
             if (response.socketAvailable && !socketRef.current) {
-                const socket = socketIOClient.connect(API_BASE_URL, { auth: { token: getToken() } });
-                socket.on('notification', () => notifyNotificationsChanged());
-                socketRef.current = socket;
+                socketRef.current = 'connecting';
+                import('socket.io-client').then(({ default: socketIOClient }) => {
+                    if (!mounted.current) { socketRef.current = null; return; }
+                    const socket = socketIOClient.connect(API_BASE_URL, { auth: { token: getToken() } });
+                    socket.on('notification', () => notifyNotificationsChanged());
+                    socketRef.current = socket;
+                }).catch(() => { socketRef.current = null; });
             }
             if (panel) setItems(Array.isArray(response.data) ? response.data : []);
         } catch (failure) {
@@ -76,7 +80,7 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
             sequence.current += 1;
             controllerRef.current?.abort();
             clearInterval(interval);
-            socketRef.current?.disconnect();
+            if (typeof socketRef.current?.disconnect === 'function') socketRef.current.disconnect();
             socketRef.current = null;
             window.removeEventListener('focus', refresh);
             window.removeEventListener('notifications-changed', refresh);

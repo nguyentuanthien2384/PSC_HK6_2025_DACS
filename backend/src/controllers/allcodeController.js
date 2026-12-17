@@ -1,4 +1,5 @@
 import allcodeService from '../services/allcodeService';
+const { sendPublicCollection } = require('../utils/publicCollection');
 
 let handleCreateNewAllCode = async (req, res) => {
     try {
@@ -15,7 +16,7 @@ let handleCreateNewAllCode = async (req, res) => {
 let getAllCodeService = async (req, res) => {
     try {
         let data = await allcodeService.getAllCodeService(req.query.type, { activeCatalog: req.query.activeCatalog });
-        return res.status(200).json(data);
+        return sendPublicCollection(req, res, data);
     } catch (error) {
         console.log(error)
         return res.status(200).json({

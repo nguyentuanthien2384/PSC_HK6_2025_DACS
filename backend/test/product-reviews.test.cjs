@@ -130,3 +130,23 @@ test('review controller gets eligibility actor from authenticated request identi
   await controller.getAllReviewByProductId({ query: { id: 10, userId: 2 }, user: { id: 1 } }, { json() {} }, error => { throw error; });
   assert.deepEqual(received, [10, 1]);
 });
+
+test('review threads load with a fixed number of queries and attach replies and authors in order', async () => {
+  const comments = [
+    { id: 100, productId: 10, userId: 1, star: 5, parentId: null, createdAt: '2026-12-01' },
+    { id: 101, productId: 10, userId: 2, star: 4, parentId: null, createdAt: '2026-12-02' },
+    { id: 102, productId: 10, userId: 1, star: 3, parentId: null, createdAt: '2026-12-03' },
+    { id: 200, productId: 10, userId: 2, parentId: 100, content: 'Cảm ơn', createdAt: '2026-12-04' },
+    { id: 201, productId: 10, userId: 1, parentId: 101, content: 'Đã xử lý', createdAt: '2026-12-05' },
+  ];
+  const { service, calls } = fixture({ comments });
+  calls.length = 0;
+  const response = await service.getAllReviewByProductId(10);
+  assert.equal(response.data.length, 3);
+  assert.deepEqual(response.data.find(row => row.id === 100).childComment.map(row => row.id), [200]);
+  assert.equal(response.data.find(row => row.id === 101).childComment[0].user.firstName, 'Buyer');
+  assert.equal(response.data.find(row => row.id === 102).childComment.length, 0);
+  assert.equal(calls.filter(call => call.name === 'Comment').length, 2);
+  assert.equal(calls.filter(call => call.name === 'User').length, 1);
+  assert.equal(response.data[0].user.password, undefined);
+});

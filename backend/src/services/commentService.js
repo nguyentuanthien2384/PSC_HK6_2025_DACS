@@ -57,25 +57,23 @@ const createEntry = async (data, type, reply = false) => {
   } else await db.Comment.create(values);
   return { errCode: 0, errMessage: 'ok' };
 };
+// Three queries regardless of thread size: root comments, all their replies, and their authors.
+const text = value => value ? Buffer.from(value).toString('utf8') : '';
 const loadEntries = async (id, key, userId) => {
   if (!positiveInteger(id)) fail('Mã nội dung không hợp lệ.');
   const rows = await db.Comment.findAll({ where: { [key]: id, parentId: { [Op.is]: null } }, order: [['createdAt', 'DESC']], raw: true });
-  const userCache = new Map();
-  const attach = async comment => {
-    comment.image = comment.image ? Buffer.from(comment.image).toString('utf8') : '';
-    if (!userCache.has(comment.userId)) {
-      const user = await db.User.findByPk(comment.userId, { attributes: ['id', 'firstName', 'lastName', 'image'], raw: true });
-      if (user?.image) user.image = Buffer.from(user.image).toString('utf8');
-      userCache.set(comment.userId, user || { firstName: 'Tài khoản', lastName: 'đã xóa', image: '' });
-    }
-    comment.user = userCache.get(comment.userId);
-  };
-  for (const row of rows) {
-    await attach(row);
-    row.childComment = await db.Comment.findAll({ where: { parentId: row.id }, order: [['createdAt', 'ASC']], raw: true });
-    for (const child of row.childComment) await attach(child);
+  const replies = rows.length ? await db.Comment.findAll({ where: { parentId: { [Op.in]: rows.map(row => row.id) } }, order: [['createdAt', 'ASC']], raw: true }) : [];
+  const userIds = [...new Set([...rows, ...replies].map(row => row.userId).filter(positiveInteger).map(Number))];
+  const users = userIds.length ? await db.User.findAll({ where: { id: { [Op.in]: userIds } }, attributes: ['id', 'firstName', 'lastName', 'image'], raw: true }) : [];
+  const byId = new Map(users.map(user => [Number(user.id), { id: user.id, firstName: user.firstName, lastName: user.lastName, image: text(user.image) }]));
+  const author = comment => byId.get(Number(comment.userId)) || { firstName: 'Tài khoản', lastName: 'đã xóa', image: '' };
+  const childrenOf = new Map();
+  for (const reply of replies) {
+    if (!childrenOf.has(Number(reply.parentId))) childrenOf.set(Number(reply.parentId), []);
+    childrenOf.get(Number(reply.parentId)).push({ ...reply, image: text(reply.image), user: author(reply) });
   }
-  return { errCode: 0, data: rows, ...(key === 'productId' ? { reviewEligibility: await reviewEligibility(id, userId) } : {}) };
+  const data = rows.map(row => ({ ...row, image: text(row.image), user: author(row), childComment: childrenOf.get(Number(row.id)) || [] }));
+  return { errCode: 0, data, ...(key === 'productId' ? { reviewEligibility: await reviewEligibility(id, userId) } : {}) };
 };
 // Product reviews and blog comments share one table; each delete endpoint only touches its own kind.
 const deleteEntry = async (data, key) => {

@@ -16,21 +16,21 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 | Module | Backend | Frontend | Tổng TC | Số file |
 |---|---:|---:|---:|---:|
 | Thống kê & báo cáo | 23 | 17 | 40 | 6 |
-| Sản phẩm & danh mục | 65 | 82 | 147 | 30 |
+| Sản phẩm & danh mục | 66 | 83 | 149 | 30 |
 | Thanh toán & voucher | 54 | 25 | 79 | 9 |
 | Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
 | Giỏ hàng | 2 | 7 | 9 | 3 |
 | Kho, nhập hàng & nhà cung cấp | 10 | 17 | 27 | 7 |
 | Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
 | Thông báo & chat | 3 | 13 | 16 | 3 |
-| Hạ tầng & tiện ích | 48 | 43 | 91 | 18 |
-| **Tổng** | **309** | **292** | **601** | **104** |
+| Hạ tầng & tiện ích | 53 | 44 | 97 | 19 |
+| **Tổng** | **315** | **294** | **609** | **105** |
 
 | Loại kiểm thử | Công cụ | Số TC |
 |---|---|---:|
-| Đơn vị / HTTP backend | `node:test`, DB giả lập | 253 |
+| Đơn vị / HTTP backend | `node:test`, DB giả lập | 259 |
 | Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
-| Giao diện frontend | Jest + React Testing Library | 292 |
+| Giao diện frontend | Jest + React Testing Library | 294 |
 
 Các TC đã thêm trong các lần cập nhật gần đây:
 
@@ -46,6 +46,9 @@ Các TC đã thêm trong các lần cập nhật gần đây:
 | `backend/test/admin-content.test.cjs` | 5 | Ẩn/hiện banner và bài viết, nhật ký thao tác, xóa bình luận đúng loại |
 | `frontend/src/component/Blog/CommentBlog.test.js` | 3 | Hiển thị phản hồi, nhân viên trả lời và xóa bình luận |
 | `frontend/src/component/Notifications/NotificationsBell.test.js` | 2 | Nhận thông báo tức thời qua socket |
+| `backend/test/storefront-cache.test.cjs` | 5 | Cache CDN cho ảnh và dữ liệu công khai, migration index |
+| `backend/test/product-reviews.test.cjs` | 1 | Tải đánh giá với số truy vấn cố định |
+| `frontend/src/services/catalogRequest.test.js`, `frontend/src/axios.test.js` | 2 | Request công khai không gửi token |
 
 Module "Hạ tầng & tiện ích" tăng vì `admin-integrity.test.cjs`, `admin-content.test.cjs` và `adminActions.test.js` kiểm tra nhiều module cùng lúc.
 
@@ -191,3 +194,15 @@ Các trang quản trị cũ trước đây xóa ngay khi bấm, không hỏi l�
 | NK-02 | Thao tác thất bại | Lưu bị server từ chối | Không ghi nhật ký | `admin-content.test.cjs` |
 | TB-01 | Thông báo tức thời | Nhân viên đổi trạng thái đơn khi khách đang mở trang | Chuông của khách cập nhật ngay, không chờ 30 giây | `NotificationsBell.test.js` + Thủ công |
 | TB-02 | Môi trường không có socket (Vercel) | Chạy trên Vercel | Không mở kết nối socket, vẫn cập nhật định kỳ 30 giây | `NotificationsBell.test.js` |
+
+## 7. Test case hiệu năng tải trang
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| HN-01 | Ảnh sản phẩm được CDN giữ | Mở trang cửa hàng hai lần trên production | Lần hai ảnh trả `x-vercel-cache: HIT`; header có `s-maxage=31536000` | `storefront-cache.test.cjs` + `benchmark:catalog` |
+| HN-02 | Danh sách / chi tiết được CDN giữ | Gọi `/api/get-all-product-user`, `/api/get-detail-product-by-id` khi chưa đăng nhập | `Cache-Control` có `s-maxage=60, stale-while-revalidate=300` | `storefront-cache.test.cjs` |
+| HN-03 | Khách đã đăng nhập dùng chung cache | Đăng nhập khách hàng, mở cửa hàng | Request danh sách không có header Authorization | `catalogRequest.test.js`, `axios.test.js` |
+| HN-04 | Nhân viên luôn thấy dữ liệu mới | Đăng nhập R1/R4, mở chi tiết sản phẩm đã ẩn | Request có token, phản hồi `private, no-store` | `storefront-cache.test.cjs` |
+| HN-05 | Index cơ sở dữ liệu | Chạy migration hai lần | Lần hai không tạo index trùng; mọi bảng và cột đều tồn tại | `storefront-cache.test.cjs` |
+| HN-06 | Đánh giá sản phẩm | Sản phẩm có nhiều đánh giá và phản hồi | Luôn 3 truy vấn: đánh giá gốc, phản hồi, tác giả | `product-reviews.test.cjs` |
+| HN-07 | Gói JavaScript chính | Mở trang chủ khi chưa đăng nhập | Không tải `socket.io-client` | `NotificationsBell.test.js` + Thủ công (tab Network) |
