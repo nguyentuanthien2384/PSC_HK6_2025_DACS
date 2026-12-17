@@ -2,6 +2,12 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import NotificationsBell from './NotificationsBell';
 import * as operations from '../../services/notificationService';
+import socketIOClient from 'socket.io-client';
+
+const mockSocket = { handlers: {}, on: jest.fn((name, handler) => { mockSocket.handlers[name] = handler; }), disconnect: jest.fn() };
+jest.mock('socket.io-client', () => ({ __esModule: true, default: { connect: jest.fn(() => mockSocket) } }));
+jest.mock('../../axios', () => ({ API_BASE_URL: 'http://api.test' }));
+jest.mock('../../utils/token', () => ({ getToken: () => 'token-1' }));
 
 let mockPath = '/system/home';
 jest.mock('react-router-dom', () => ({
@@ -121,4 +127,22 @@ test('newest responses own unread badge and unmount aborts reads and removes pol
     expect(signal.aborted).toBe(true);
     await act(async () => jest.advanceTimersByTime(60000));
     expect(operations.getNotifications).toHaveBeenCalledTimes(3);
+});
+
+test('when the server supports sockets the bell subscribes once and refreshes on pushed notifications', async () => {
+    operations.getNotifications.mockResolvedValue({ ...result(), socketAvailable: true });
+    const view = render(<NotificationsBell />);
+    await screen.findByRole('button', { name: 'Thông báo, 3 chưa đọc' });
+    expect(socketIOClient.connect).toHaveBeenCalledTimes(1);
+    expect(socketIOClient.connect).toHaveBeenCalledWith('http://api.test', { auth: { token: 'token-1' } });
+    act(() => mockSocket.handlers.notification({ orderId: 12 }));
+    expect(operations.notifyNotificationsChanged).toHaveBeenCalled();
+    view.unmount();
+    expect(mockSocket.disconnect).toHaveBeenCalled();
+});
+
+test('without socket support the bell only polls and never opens a connection', async () => {
+    render(<NotificationsBell />);
+    await screen.findByRole('button', { name: 'Thông báo, 3 chưa đọc' });
+    expect(socketIOClient.connect).not.toHaveBeenCalled();
 });

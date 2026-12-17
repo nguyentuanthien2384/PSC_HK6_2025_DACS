@@ -28,9 +28,9 @@ const ManageVoucher = () => {
                     setCount(Math.ceil(arrData.count / PAGINATION.pagerow))
                 }
             }
-            fetchData();
+            fetchData().catch(() => toast.error('Không thể tải danh sách.'));
         } catch (error) {
-            console.log(error)
+            
         }
 
     }, [])

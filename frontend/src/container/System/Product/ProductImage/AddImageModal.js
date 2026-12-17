@@ -20,7 +20,6 @@ const AddImageModal = (props) => {
 
     useEffect(() => {
         let id = props.productImageId;
-        console.log("check id", id);
         if (id) {
             let fetchProductImage = async () => {
                 let res = await getProductDetailImageByIdService(id);

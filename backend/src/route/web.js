@@ -22,6 +22,8 @@ const paymentController = require('../controllers/paymentController');
 const adminOperationsController = require('../controllers/adminOperationsController');
 const adminInventoryController = require('../controllers/adminInventoryController');
 const adminCatalogController = require('../controllers/adminCatalogController');
+const adminContentController = require('../controllers/adminContentController');
+const { auditMutation: audit } = require('../middlewares/auditMutation');
 const adminAccountController = require('../controllers/adminAccountController');
 let router = express.Router();
 
@@ -36,6 +38,8 @@ let initwebRoutes = (app) => {
     router.get('/api/admin/catalog', middlewareControllers.verifyTokenOwner, adminCatalogController.list);
     router.post('/api/admin/catalog/status', middlewareControllers.verifyTokenOwner, adminCatalogController.updateStatus);
     router.post('/api/admin/catalog/delete', middlewareControllers.verifyTokenOwner, adminCatalogController.remove);
+    router.get('/api/admin/content', middlewareControllers.verifyTokenOwner, adminContentController.list);
+    router.post('/api/admin/content/status', middlewareControllers.verifyTokenOwner, adminContentController.updateStatus);
     router.get('/api/admin/accounts', middlewareControllers.verifyTokenOwner, adminAccountController.list);
     router.post('/api/admin/accounts/change', middlewareControllers.verifyTokenOwner, adminAccountController.change);
     router.get('/api/admin/audit', middlewareControllers.verifyTokenOwner, adminAccountController.audit);
@@ -84,24 +88,24 @@ let initwebRoutes = (app) => {
     router.get('/api/check-phonenumber-email', userController.checkPhonenumberEmail)
     router.get('/api/get-detail-user-by-email', middlewareControllers.verifyTokenUser, userController.getDetailUserByEmail)
     //===================API ALLCODE========================//
-    router.post('/api/create-new-all-code', middlewareControllers.verifyTokenOwner, allcodeController.handleCreateNewAllCode)
-    router.put('/api/update-all-code', middlewareControllers.verifyTokenOwner, allcodeController.handleUpdateAllCode)
-    router.delete('/api/delete-all-code', middlewareControllers.verifyTokenOwner, allcodeController.handleDeleteAllCode)
+    router.post('/api/create-new-all-code', middlewareControllers.verifyTokenOwner, audit('CATALOG_CODE', 'CREATE', 'mã danh mục'), allcodeController.handleCreateNewAllCode)
+    router.put('/api/update-all-code', middlewareControllers.verifyTokenOwner, audit('CATALOG_CODE', 'UPDATE', 'mã danh mục'), allcodeController.handleUpdateAllCode)
+    router.delete('/api/delete-all-code', middlewareControllers.verifyTokenOwner, audit('CATALOG_CODE', 'DELETE', 'mã danh mục'), allcodeController.handleDeleteAllCode)
     router.get('/api/get-all-code', allcodeController.getAllCodeService)
     router.get('/api/get-all-category-blog', allcodeController.getAllCategoryBlog)
     router.get('/api/get-list-allcode', allcodeController.getListAllCodeService)
     router.get('/api/get-detail-all-code-by-id', allcodeController.getDetailAllCodeById)
 
     //==================API BANNER=============================//
-    router.post('/api/create-new-banner', middlewareControllers.verifyTokenOwner, bannerController.createNewBanner)
+    router.post('/api/create-new-banner', middlewareControllers.verifyTokenOwner, audit('BANNER', 'CREATE', 'banner'), bannerController.createNewBanner)
     router.get('/api/get-detail-banner', bannerController.getDetailBanner)
     router.get('/api/get-all-banner', bannerController.getAllBanner)
-    router.put('/api/update-banner', middlewareControllers.verifyTokenOwner, bannerController.updateBanner)
-    router.delete('/api/delete-banner', middlewareControllers.verifyTokenOwner, bannerController.deleteBanner)
+    router.put('/api/update-banner', middlewareControllers.verifyTokenOwner, audit('BANNER', 'UPDATE', 'banner'), bannerController.updateBanner)
+    router.delete('/api/delete-banner', middlewareControllers.verifyTokenOwner, audit('BANNER', 'DELETE', 'banner'), bannerController.deleteBanner)
 
     //==================API PRODUCT=========================//
-    router.post('/api/create-new-product', middlewareControllers.verifyTokenOwner, productController.createNewProduct)
-    router.put('/api/update-product', middlewareControllers.verifyTokenOwner, productController.updateProduct)
+    router.post('/api/create-new-product', middlewareControllers.verifyTokenOwner, audit('PRODUCT', 'CREATE', 'sản phẩm'), productController.createNewProduct)
+    router.put('/api/update-product', middlewareControllers.verifyTokenOwner, audit('PRODUCT', 'UPDATE', 'sản phẩm'), productController.updateProduct)
     router.get('/api/get-all-product-admin', middlewareControllers.verifyTokenAdmin, productController.getAllProductAdmin)
     router.get('/api/get-all-product-user', productController.getAllProductUser)
     router.post('/api/unactive-product', middlewareControllers.verifyTokenOwner, productController.UnactiveProduct)
@@ -109,19 +113,19 @@ let initwebRoutes = (app) => {
     router.get('/api/get-detail-product-by-id', middlewareControllers.optionalTokenUser, productController.getDetailProductById)
     router.get('/api/get-all-product-detail-by-id', productController.getAllProductDetailById)
     router.get('/api/get-all-product-detail-image-by-id', productController.getAllProductDetailImageById)
-    router.post('/api/create-new-product-detail', middlewareControllers.verifyTokenOwner, productController.createNewProductDetail)
-    router.put('/api/update-product-detail', middlewareControllers.verifyTokenOwner, productController.updateProductDetail)
+    router.post('/api/create-new-product-detail', middlewareControllers.verifyTokenOwner, audit('PRODUCT_VARIANT', 'CREATE', 'loại sản phẩm'), productController.createNewProductDetail)
+    router.put('/api/update-product-detail', middlewareControllers.verifyTokenOwner, audit('PRODUCT_VARIANT', 'UPDATE', 'loại sản phẩm'), productController.updateProductDetail)
     router.get('/api/get-product-detail-by-id', productController.getDetailProductDetailById)
-    router.post('/api/create-product-detail-image', middlewareControllers.verifyTokenOwner, productController.createNewProductDetailImage)
+    router.post('/api/create-product-detail-image', middlewareControllers.verifyTokenOwner, audit('PRODUCT_IMAGE', 'CREATE', 'ảnh sản phẩm'), productController.createNewProductDetailImage)
     router.get('/api/get-product-detail-image-by-id', productController.getDetailProductImageById)
-    router.put('/api/update-product-detail-image', middlewareControllers.verifyTokenOwner, productController.updateProductDetailImage)
-    router.delete('/api/delete-product-detail-image', middlewareControllers.verifyTokenOwner, productController.deleteProductDetailImage)
-    router.delete('/api/delete-product-detail', middlewareControllers.verifyTokenOwner, productController.deleteProductDetail)
+    router.put('/api/update-product-detail-image', middlewareControllers.verifyTokenOwner, audit('PRODUCT_IMAGE', 'UPDATE', 'ảnh sản phẩm'), productController.updateProductDetailImage)
+    router.delete('/api/delete-product-detail-image', middlewareControllers.verifyTokenOwner, audit('PRODUCT_IMAGE', 'DELETE', 'ảnh sản phẩm'), productController.deleteProductDetailImage)
+    router.delete('/api/delete-product-detail', middlewareControllers.verifyTokenOwner, audit('PRODUCT_VARIANT', 'DELETE', 'loại sản phẩm'), productController.deleteProductDetail)
     router.get('/api/get-all-product-detail-size-by-id', productController.getAllProductDetailSizeById)
-    router.post('/api/create-product-detail-size', middlewareControllers.verifyTokenOwner, productController.createNewProductDetailSize)
+    router.post('/api/create-product-detail-size', middlewareControllers.verifyTokenOwner, audit('PRODUCT_SIZE', 'CREATE', 'kích thước'), productController.createNewProductDetailSize)
     router.get('/api/get-detail-product-detail-size-by-id', productController.getDetailProductDetailSizeById)
-    router.put('/api/update-product-detail-size', middlewareControllers.verifyTokenOwner, productController.updateProductDetailSize)
-    router.delete('/api/delete-product-detail-size', middlewareControllers.verifyTokenOwner, productController.deleteProductDetailSize)
+    router.put('/api/update-product-detail-size', middlewareControllers.verifyTokenOwner, audit('PRODUCT_SIZE', 'UPDATE', 'kích thước'), productController.updateProductDetailSize)
+    router.delete('/api/delete-product-detail-size', middlewareControllers.verifyTokenOwner, audit('PRODUCT_SIZE', 'DELETE', 'kích thước'), productController.deleteProductDetailSize)
     router.get('/api/get-product-feature', productController.getProductFeature)
     router.get('/api/get-product-new', productController.getProductNew)
     router.get('/api/get-product-shopcart', middlewareControllers.verifyTokenUser, productController.getProductShopCart)
@@ -159,61 +163,61 @@ let initwebRoutes = (app) => {
     router.get('/api/get-detail-address-user-by-id', middlewareControllers.verifyTokenUser, addressUserController.getDetailAddressUserById)
 
     //====================API TYPE SHIP==========================//
-    router.post('/api/create-new-typeship', middlewareControllers.verifyTokenOwner, typeshipController.createNewTypeShip)
+    router.post('/api/create-new-typeship', middlewareControllers.verifyTokenOwner, audit('SHIPPING', 'CREATE', 'phương thức vận chuyển'), typeshipController.createNewTypeShip)
     router.get('/api/get-detail-typeship', typeshipController.getDetailTypeshipById)
     router.get('/api/get-all-typeship', typeshipController.getAllTypeship)
-    router.put('/api/update-typeship', middlewareControllers.verifyTokenOwner, typeshipController.updateTypeship)
-    router.delete('/api/delete-typeship', middlewareControllers.verifyTokenOwner, typeshipController.deleteTypeship)
+    router.put('/api/update-typeship', middlewareControllers.verifyTokenOwner, audit('SHIPPING', 'UPDATE', 'phương thức vận chuyển'), typeshipController.updateTypeship)
+    router.delete('/api/delete-typeship', middlewareControllers.verifyTokenOwner, audit('SHIPPING', 'DELETE', 'phương thức vận chuyển'), typeshipController.deleteTypeship)
 
     //===================API TYPE VOUCHER====================//
-    router.post('/api/create-new-typevoucher', middlewareControllers.verifyTokenOwner, voucherController.createNewTypeVoucher)
+    router.post('/api/create-new-typevoucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER_TYPE', 'CREATE', 'loại voucher'), voucherController.createNewTypeVoucher)
     router.get('/api/get-detail-typevoucher', voucherController.getDetailTypeVoucherById)
     router.get('/api/get-all-typevoucher', voucherController.getAllTypeVoucher)
-    router.put('/api/update-typevoucher', middlewareControllers.verifyTokenOwner, voucherController.updateTypeVoucher)
-    router.delete('/api/delete-typevoucher', middlewareControllers.verifyTokenOwner, voucherController.deleteTypeVoucher)
+    router.put('/api/update-typevoucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER_TYPE', 'UPDATE', 'loại voucher'), voucherController.updateTypeVoucher)
+    router.delete('/api/delete-typevoucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER_TYPE', 'DELETE', 'loại voucher'), voucherController.deleteTypeVoucher)
     router.get('/api/get-select-typevoucher', voucherController.getSelectTypeVoucher)
     //=====================API VOUCHER======================//
-    router.post('/api/create-new-voucher', middlewareControllers.verifyTokenOwner, voucherController.createNewVoucher)
+    router.post('/api/create-new-voucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER', 'CREATE', 'voucher'), voucherController.createNewVoucher)
     router.get('/api/get-detail-voucher', voucherController.getDetailVoucherById)
     router.get('/api/get-all-voucher', voucherController.getAllVoucher)
-    router.put('/api/update-voucher', middlewareControllers.verifyTokenOwner, voucherController.updateVoucher)
-    router.delete('/api/delete-voucher', middlewareControllers.verifyTokenOwner, voucherController.deleteVoucher)
+    router.put('/api/update-voucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER', 'UPDATE', 'voucher'), voucherController.updateVoucher)
+    router.delete('/api/delete-voucher', middlewareControllers.verifyTokenOwner, audit('VOUCHER', 'DELETE', 'voucher'), voucherController.deleteVoucher)
     router.post('/api/save-user-voucher', middlewareControllers.verifyTokenUser, voucherController.saveUserVoucher)
     router.get('/api/get-all-voucher-by-userid', middlewareControllers.verifyTokenUser, voucherController.getAllVoucherByUserId)
 
     //=====================API BLOG=========================//
-    router.post('/api/create-new-blog', middlewareControllers.verifyTokenOwner, blogController.createNewBlog)
+    router.post('/api/create-new-blog', middlewareControllers.verifyTokenOwner, audit('BLOG', 'CREATE', 'bài viết'), blogController.createNewBlog)
     router.get('/api/get-detail-blog', middlewareControllers.optionalTokenUser, blogController.getDetailBlogById)
     router.get('/api/get-all-blog', blogController.getAllBlog)
-    router.put('/api/update-blog', middlewareControllers.verifyTokenOwner, blogController.updateBlog)
-    router.delete('/api/delete-blog', middlewareControllers.verifyTokenOwner, blogController.deleteBlog)
+    router.put('/api/update-blog', middlewareControllers.verifyTokenOwner, audit('BLOG', 'UPDATE', 'bài viết'), blogController.updateBlog)
+    router.delete('/api/delete-blog', middlewareControllers.verifyTokenOwner, audit('BLOG', 'DELETE', 'bài viết'), blogController.deleteBlog)
     router.get('/api/get-feature-blog', blogController.getFeatureBlog)
     router.get('/api/get-new-blog', blogController.getNewBlog)
     //=======================API REVIEW======================//
     router.post('/api/create-new-review', middlewareControllers.verifyTokenUser, commentController.createNewReview)
     router.get('/api/get-all-review-by-productId', middlewareControllers.optionalTokenUser, commentController.getAllReviewByProductId)
-    router.post('/api/reply-review', middlewareControllers.verifyTokenAdmin, commentController.ReplyReview)
-    router.delete('/api/delete-review', middlewareControllers.verifyTokenAdmin, commentController.deleteReview)
+    router.post('/api/reply-review', middlewareControllers.verifyTokenAdmin, audit('REVIEW', 'REPLY', 'đánh giá'), commentController.ReplyReview)
+    router.delete('/api/delete-review', middlewareControllers.verifyTokenAdmin, audit('REVIEW', 'DELETE', 'đánh giá'), commentController.deleteReview)
     //=======================API COMMENT======================//
     router.post('/api/create-new-comment', middlewareControllers.verifyTokenUser, commentController.createNewComment)
     router.get('/api/get-all-comment-by-blogId', commentController.getAllCommentByBlogId)
-    router.post('/api/reply-comment', middlewareControllers.verifyTokenAdmin, commentController.ReplyComment)
-    router.delete('/api/delete-comment', middlewareControllers.verifyTokenAdmin, commentController.deleteComment)
+    router.post('/api/reply-comment', middlewareControllers.verifyTokenAdmin, audit('COMMENT', 'REPLY', 'bình luận'), commentController.ReplyComment)
+    router.delete('/api/delete-comment', middlewareControllers.verifyTokenAdmin, audit('COMMENT', 'DELETE', 'bình luận'), commentController.deleteComment)
 
     //=================API SUPPLIER================================//
-    router.post('/api/create-new-supplier', middlewareControllers.verifyTokenAdmin, supplierController.createNewSupplier)
+    router.post('/api/create-new-supplier', middlewareControllers.verifyTokenAdmin, audit('SUPPLIER', 'CREATE', 'nhà cung cấp'), supplierController.createNewSupplier)
     router.get('/api/get-detail-supplier', middlewareControllers.verifyTokenAdmin, supplierController.getDetailSupplierById)
     router.get('/api/get-all-supplier', middlewareControllers.verifyTokenAdmin, supplierController.getAllSupplier)
-    router.put('/api/update-supplier', middlewareControllers.verifyTokenAdmin, supplierController.updateSupplier)
-    router.delete('/api/delete-supplier', middlewareControllers.verifyTokenAdmin, supplierController.deleteSupplier)
+    router.put('/api/update-supplier', middlewareControllers.verifyTokenAdmin, audit('SUPPLIER', 'UPDATE', 'nhà cung cấp'), supplierController.updateSupplier)
+    router.delete('/api/delete-supplier', middlewareControllers.verifyTokenAdmin, audit('SUPPLIER', 'DELETE', 'nhà cung cấp'), supplierController.deleteSupplier)
 
     //=================API RECEIPT================================//
-    router.post('/api/create-new-receipt', middlewareControllers.verifyTokenAdmin, receiptController.createNewReceipt)
+    router.post('/api/create-new-receipt', middlewareControllers.verifyTokenAdmin, audit('RECEIPT', 'CREATE', 'phiếu nhập'), receiptController.createNewReceipt)
     router.get('/api/get-detail-receipt', middlewareControllers.verifyTokenAdmin, receiptController.getDetailReceiptById)
     router.get('/api/get-all-receipt', middlewareControllers.verifyTokenAdmin, receiptController.getAllReceipt)
-    router.put('/api/update-receipt', middlewareControllers.verifyTokenAdmin, receiptController.updateReceipt)
-    router.delete('/api/delete-receipt', middlewareControllers.verifyTokenAdmin, receiptController.deleteReceipt)
-    router.post('/api/create-new-detail-receipt', middlewareControllers.verifyTokenAdmin, receiptController.createNewReceiptDetail)
+    router.put('/api/update-receipt', middlewareControllers.verifyTokenAdmin, audit('RECEIPT', 'UPDATE', 'phiếu nhập'), receiptController.updateReceipt)
+    router.delete('/api/delete-receipt', middlewareControllers.verifyTokenAdmin, audit('RECEIPT', 'DELETE', 'phiếu nhập'), receiptController.deleteReceipt)
+    router.post('/api/create-new-detail-receipt', middlewareControllers.verifyTokenAdmin, audit('RECEIPT_LINE', 'CREATE', 'dòng phiếu nhập'), receiptController.createNewReceiptDetail)
 
     //=================API MESSAGE================================//
     router.post('/api/create-new-room', middlewareControllers.verifyTokenUser, messageController.createNewRoom)

@@ -5,8 +5,9 @@ import CommentFormBlog from '../../component/Blog/CommentFormBlog';
 import RightBlog from '../../component/Blog/RightBlog';
 import {
   getDetailBlogByIdService, createNewcommentService,
-  getAllcommentByBlogIdService, getFeatureBlog
+  getAllcommentByBlogIdService, getFeatureBlog, ReplycommentService, deletecommentService
 } from '../../services/userService'
+import { confirmAndDelete } from '../../utils/adminActions';
 import { Link, useParams } from "react-router-dom";
 import { toast } from 'react-toastify';
 import moment from 'moment';
@@ -87,6 +88,22 @@ function DetailBlog(props) {
       return false;
     }
   };
+  const canModerate = ['R1', 'R4'].includes(getUser()?.roleId);
+  const handleReply = async (parentId, content) => {
+    try {
+      const res = await ReplycommentService({ content, blogId: id, parentId, userId: getUser()?.id });
+      if (res?.errCode !== 0) throw new Error(res?.errMessage || 'Không thể gửi phản hồi.');
+      toast.success('Đã gửi phản hồi');
+      setCommentRevision(value => value + 1);
+      return true;
+    } catch (error) {
+      toast.error(error.message || 'Không thể gửi phản hồi.');
+      return false;
+    }
+  };
+  const handleDeleteComment = commentId => confirmAndDelete({
+    label: 'bình luận', request: () => deletecommentService({ data: { id: commentId } }), onDone: () => setCommentRevision(value => value + 1),
+  });
   return (
     <>
       <section className="banner_area">
@@ -139,8 +156,10 @@ function DetailBlog(props) {
                     if (item.user) {
                       let name = item.user.firstName + " " + item.user.lastName
                       return (
-                        <CommentBlog img={item.user.image} name={name} content={item.content} key={item.id}
-                          date={moment(item.createdAt).fromNow()}
+                        <CommentBlog id={item.id} img={item.user.image} name={name} content={item.content} key={item.id}
+                          date={moment(item.createdAt).fromNow()} replies={item.childComment || []}
+                          formatDate={value => moment(value).fromNow()} canModerate={canModerate}
+                          onReply={handleReply} onDelete={handleDeleteComment}
                         />
                       )
                     }

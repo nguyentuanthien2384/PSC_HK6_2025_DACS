@@ -13,7 +13,7 @@ import {
 } from "../../services/userService";
 import "./ShopCartPage.scss";
 import VoucherModal from "./VoucherModal";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import AddressUsersModal from "./AdressUserModal";
 import { toast } from "react-toastify";
 import CommonUtils from "../../utils/CommonUtils";
@@ -160,7 +160,7 @@ function ShopCartPage(props) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {!dataCart?.length && <tr><td colSpan={5}>Giỏ hàng đang trống. <a href="/shop">Tiếp tục mua sắm</a></td></tr>}
+                                {!dataCart?.length && <tr><td colSpan={5}>Giỏ hàng đang trống. <Link to="/shop">Tiếp tục mua sắm</Link></td></tr>}
                                 {dataCart &&
                                     dataCart.length > 0 &&
                                     dataCart.map((item) => {

@@ -16,21 +16,21 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 | Module | Backend | Frontend | Tổng TC | Số file |
 |---|---:|---:|---:|---:|
 | Thống kê & báo cáo | 23 | 17 | 40 | 6 |
-| Sản phẩm & danh mục | 65 | 79 | 144 | 29 |
+| Sản phẩm & danh mục | 65 | 82 | 147 | 30 |
 | Thanh toán & voucher | 54 | 25 | 79 | 9 |
 | Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
 | Giỏ hàng | 2 | 7 | 9 | 3 |
 | Kho, nhập hàng & nhà cung cấp | 10 | 17 | 27 | 7 |
 | Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
-| Thông báo & chat | 3 | 11 | 14 | 3 |
-| Hạ tầng & tiện ích | 43 | 43 | 86 | 17 |
-| **Tổng** | **304** | **287** | **591** | **102** |
+| Thông báo & chat | 3 | 13 | 16 | 3 |
+| Hạ tầng & tiện ích | 48 | 43 | 91 | 18 |
+| **Tổng** | **309** | **292** | **601** | **104** |
 
 | Loại kiểm thử | Công cụ | Số TC |
 |---|---|---:|
-| Đơn vị / HTTP backend | `node:test`, DB giả lập | 248 |
+| Đơn vị / HTTP backend | `node:test`, DB giả lập | 253 |
 | Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
-| Giao diện frontend | Jest + React Testing Library | 287 |
+| Giao diện frontend | Jest + React Testing Library | 292 |
 
 Các TC đã thêm trong các lần cập nhật gần đây:
 
@@ -43,8 +43,11 @@ Các TC đã thêm trong các lần cập nhật gần đây:
 | `backend/test/admin-integrity.test.cjs` | 8 | Chặn xóa/đổi mã dữ liệu đang dùng, quy tắc giá biến thể, sửa sản phẩm không bị treo |
 | `frontend/src/utils/adminActions.test.js` | 5 | Hỏi xác nhận khi xóa, hiện lý do lỗi từ server |
 | `frontend/src/container/System/Receipt/ManageReceipt.test.js` | 1 | Xóa phiếu nhập |
+| `backend/test/admin-content.test.cjs` | 5 | Ẩn/hiện banner và bài viết, nhật ký thao tác, xóa bình luận đúng loại |
+| `frontend/src/component/Blog/CommentBlog.test.js` | 3 | Hiển thị phản hồi, nhân viên trả lời và xóa bình luận |
+| `frontend/src/component/Notifications/NotificationsBell.test.js` | 2 | Nhận thông báo tức thời qua socket |
 
-Module "Hạ tầng & tiện ích" tăng vì `admin-integrity.test.cjs` và `adminActions.test.js` kiểm tra nhiều module cùng lúc.
+Module "Hạ tầng & tiện ích" tăng vì `admin-integrity.test.cjs`, `admin-content.test.cjs` và `adminActions.test.js` kiểm tra nhiều module cùng lúc.
 
 Bảng chi tiết theo từng file: chạy `npm run test:count`.
 
@@ -171,3 +174,20 @@ Các trang quản trị cũ trước đây xóa ngay khi bấm, không hỏi l�
 | DL-07 | Xóa phiếu nhập | Hàng của phiếu đã bán hoặc kiểm kê | Không xóa; hiện lý do từ server. Phiếu chưa dùng thì xóa và tải lại danh sách | `ManageReceipt.test.js` |
 | DL-08 | Hủy xác nhận xóa | Bấm Xóa rồi chọn Hủy | Không gọi API | `adminActions.test.js`, `ManageReceipt.test.js` |
 | DL-09 | Lưu form khi server từ chối | Tên trống, mã trùng, lỗi quyền 403 | Hiện đúng thông báo của server; nút Lưu bị khóa trong lúc gửi | `adminActions.test.js` + Thủ công |
+
+## 6. Test case nội dung, bình luận, nhật ký và thông báo
+
+| ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
+|---|---|---|---|---|
+| ND-01 | Ẩn banner / bài viết | Bấm "Ẩn", xác nhận | Trạng thái "Đã ẩn"; không còn trên cửa hàng; nhật ký ghi "Ẩn banner" | `admin-content.test.cjs` + Thủ công |
+| ND-02 | Hiện lại | Bấm "Hiện" với mục đã ẩn | Hiển thị lại trên cửa hàng; nhật ký ghi "Hiện lại" | `admin-content.test.cjs` |
+| ND-03 | Danh sách quản trị | Lọc "Đã ẩn", tìm theo tên | Thấy cả mục đã ẩn, lọc và tìm đúng | `admin-content.test.cjs` |
+| ND-04 | Phân quyền nội dung | Nhân viên R4 gọi API ẩn/hiện | HTTP 403 | `admin-content.test.cjs` |
+| BL-01 | Xem phản hồi bình luận | Bài viết có bình luận được trả lời | Khách thấy cả bình luận và phản hồi | `CommentBlog.test.js` |
+| BL-02 | Nhân viên trả lời bình luận | Đăng nhập R1/R4, bấm "Trả lời" | Gửi một lần, khung trả lời đóng, danh sách tải lại | `CommentBlog.test.js` |
+| BL-03 | Xóa bình luận / phản hồi | Bấm "Xóa", xác nhận | Xóa bình luận kèm phản hồi; khách không thấy nút | `CommentBlog.test.js`, `admin-content.test.cjs` |
+| BL-04 | Xóa nhầm loại | Gọi API xóa bình luận bài viết với id của đánh giá sản phẩm | Bị từ chối, dữ liệu giữ nguyên | `admin-content.test.cjs` |
+| NK-01 | Nhật ký thao tác | Thêm/sửa/xóa voucher, banner, bài viết, nhà cung cấp, phiếu nhập, danh mục | Mỗi thao tác thành công có một dòng trong trang Nhật ký, lọc được theo đối tượng | `admin-content.test.cjs` + Thủ công |
+| NK-02 | Thao tác thất bại | Lưu bị server từ chối | Không ghi nhật ký | `admin-content.test.cjs` |
+| TB-01 | Thông báo tức thời | Nhân viên đổi trạng thái đơn khi khách đang mở trang | Chuông của khách cập nhật ngay, không chờ 30 giây | `NotificationsBell.test.js` + Thủ công |
+| TB-02 | Môi trường không có socket (Vercel) | Chạy trên Vercel | Không mở kết nối socket, vẫn cập nhật định kỳ 30 giây | `NotificationsBell.test.js` |

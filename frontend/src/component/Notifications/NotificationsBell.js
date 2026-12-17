@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import socketIOClient from 'socket.io-client';
+import { API_BASE_URL } from '../../axios';
+import { getToken } from '../../utils/token';
 import { getNotifications, readNotification, readAllNotifications, notifyNotificationsChanged } from '../../services/notificationService';
 import { notificationDestination } from '../../utils/notifications';
 import { formatOrderDate } from '../../utils/orders';
@@ -18,7 +21,7 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
     const [actionError, setActionError] = useState('');
     const rootRef = useRef(null), triggerRef = useRef(null);
     const sequence = useRef(0), controllerRef = useRef(null), mounted = useRef(false);
-    const openRef = useRef(false), actionPending = useRef(false);
+    const openRef = useRef(false), actionPending = useRef(false), socketRef = useRef(null);
     const { pathname, search } = useLocation();
     const panelId = useId();
 
@@ -35,6 +38,12 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
             if (response?.errCode !== 0) throw new Error(response?.errMessage || 'Không thể tải thông báo.');
             setCount(Math.max(0, Number(response.unreadCount) || 0));
             setBadgeError(false);
+            // The server pushes 'notification' when an order changes; polling stays as the fallback.
+            if (response.socketAvailable && !socketRef.current) {
+                const socket = socketIOClient.connect(API_BASE_URL, { auth: { token: getToken() } });
+                socket.on('notification', () => notifyNotificationsChanged());
+                socketRef.current = socket;
+            }
             if (panel) setItems(Array.isArray(response.data) ? response.data : []);
         } catch (failure) {
             if (controller.signal.aborted || ticket !== sequence.current || !mounted.current) return;
@@ -67,6 +76,8 @@ export default function NotificationsBell({ allHref = '/notifications' }) {
             sequence.current += 1;
             controllerRef.current?.abort();
             clearInterval(interval);
+            socketRef.current?.disconnect();
+            socketRef.current = null;
             window.removeEventListener('focus', refresh);
             window.removeEventListener('notifications-changed', refresh);
         };

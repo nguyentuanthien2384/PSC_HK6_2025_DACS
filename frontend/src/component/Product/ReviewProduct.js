@@ -124,7 +124,7 @@ function ReviewProduct(props) {
             toast.success("Phản hồi thành công !");
 
             await loadAllReview()
-        }
+        } else toast.error(res?.errMessage || 'Không thể gửi phản hồi.')
     }
     let handleDeleteReply = async (id) => {
         let res = await deleteReviewService({
@@ -136,7 +136,7 @@ function ReviewProduct(props) {
             toast.success("Xóa phản hồi thành công !")
             await loadAllReview()
         } else {
-            toast.error(res.errMessage)
+            toast.error(res?.errMessage || 'Không thể xóa phản hồi.')
         }
     }
     return (
@@ -155,38 +155,38 @@ function ReviewProduct(props) {
                             <h3>{inputValues.countStar.quantity} lượt đánh giá</h3>
                             <ul className="list">
                                 <li>
-                                    <a href="#">5
+                                    <span>5
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
-                                        <i className="fa fa-star" /> Có {inputValues.countStar.star5} lượt đánh giá</a>
+                                        <i className="fa fa-star" /> Có {inputValues.countStar.star5} lượt đánh giá</span>
                                 </li>
                                 <li>
-                                    <a href="#">4
+                                    <span>4
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
 
-                                        <i className="fa fa-star" /> Có {inputValues.countStar.star4} lượt đánh giá</a>
+                                        <i className="fa fa-star" /> Có {inputValues.countStar.star4} lượt đánh giá</span>
                                 </li>
                                 <li>
-                                    <a href="#">3
+                                    <span>3
                                         <i className="fa fa-star" />
                                         <i className="fa fa-star" />
 
-                                        <i className="fa fa-star" /> Có {inputValues.countStar.star3} lượt đánh giá</a>
+                                        <i className="fa fa-star" /> Có {inputValues.countStar.star3} lượt đánh giá</span>
                                 </li>
                                 <li>
-                                    <a href="#">2
+                                    <span>2
                                         <i className="fa fa-star" />
 
-                                        <i className="fa fa-star" /> Có {inputValues.countStar.star2} lượt đánh giá</a>
+                                        <i className="fa fa-star" /> Có {inputValues.countStar.star2} lượt đánh giá</span>
                                 </li>
                                 <li>
-                                    <a href="#">1
+                                    <span>1
 
-                                        <i className="fa fa-star" /> Có {inputValues.countStar.star1} lượt đánh giá</a>
+                                        <i className="fa fa-star" /> Có {inputValues.countStar.star1} lượt đánh giá</span>
                                 </li>
                             </ul>
                         </div>

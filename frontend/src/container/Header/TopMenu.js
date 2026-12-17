@@ -36,14 +36,14 @@ const TopMenu = (props) => {
                       {name}
                     </NavLink>
                   ) : (
-                    <a href="/login">Đăng nhập</a>
+                    <NavLink to="/login">Đăng nhập</NavLink>
                   )}
                 </li>
                 <li style={{ cursor: "pointer" }}>
                   {user && user.id ? (
                     <a onClick={() => handleLogout()}>Đăng xuất</a>
                   ) : (
-                    <a href="/login">Đăng ký</a>
+                    <NavLink to="/login">Đăng ký</NavLink>
                   )}
                 </li>
                 <li>

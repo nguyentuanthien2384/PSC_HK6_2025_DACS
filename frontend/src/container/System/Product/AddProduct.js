@@ -84,7 +84,6 @@ const AddProduct = (props) => {
     setInputValues({ ...inputValues, ["isOpen"]: true });
   };
   let handleSaveProduct = async () => {
-    console.log(inputValues.sizeId);
     let res = await CreateNewProduct({
       name: inputValues.name,
       description: inputValues.description,
@@ -124,7 +123,7 @@ const AddProduct = (props) => {
         ["imageReview"]: "",
         ["nameDetail"]: "",
         ["contentHTML"]: "",
-        ["contenMarkdown"]: "",
+        ["contentMarkdown"]: "",
         ["weight"]: "",
       });
     } else {

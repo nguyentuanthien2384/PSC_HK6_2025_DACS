@@ -58,7 +58,6 @@ const AddBanner = (props) => {
         } else {
             let base64 = await CommonUtils.getBase64(file);
             let objectUrl = URL.createObjectURL(file);
-            console.log(base64);
             setInputValues({
                 ...inputValues,
                 ["image"]: base64,

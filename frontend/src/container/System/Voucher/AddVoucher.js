@@ -58,7 +58,6 @@ const AddVoucher = (props) => {
         }
     }, []);
     let setStateVoucher = (data) => {
-        console.log(data.toDate);
         setInputValues({
             ...inputValues,
             ["fromDate"]: moment

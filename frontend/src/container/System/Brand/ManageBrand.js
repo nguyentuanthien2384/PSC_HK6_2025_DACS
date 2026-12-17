@@ -19,9 +19,9 @@ const ManageBrand = () => {
     useEffect(() => {
         try {
            
-            fetchData(keyword);
+            fetchData(keyword).catch(() => toast.error('Không thể tải danh sách.'));
         } catch (error) {
-            console.log(error)
+            
         }
 
     }, [])

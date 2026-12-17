@@ -6,7 +6,17 @@ import './AdminAudit.scss';
 
 const PAGE_SIZE = 25;
 const initialFilters = { entityType: 'ALL', keyword: '', from: '', to: '' };
-const entities = { ORDER: 'Đơn hàng', USER: 'Tài khoản', PRODUCT: 'Sản phẩm', INVENTORY: 'Tồn kho' };
+const entities = { ORDER: 'Đơn hàng', USER: 'Tài khoản', PRODUCT: 'Sản phẩm', PRODUCT_VARIANT: 'Loại sản phẩm', PRODUCT_SIZE: 'Kích thước', PRODUCT_IMAGE: 'Ảnh sản phẩm', INVENTORY: 'Tồn kho',
+    CATALOG_CODE: 'Danh mục / thương hiệu', BANNER: 'Băng rôn', BLOG: 'Bài viết', COMMENT: 'Bình luận', REVIEW: 'Đánh giá', VOUCHER: 'Voucher', VOUCHER_TYPE: 'Loại voucher',
+    SHIPPING: 'Phương thức vận chuyển', SUPPLIER: 'Nhà cung cấp', RECEIPT: 'Phiếu nhập', RECEIPT_LINE: 'Dòng phiếu nhập' };
+const VERBS = { CREATE: 'Thêm', UPDATE: 'Cập nhật', DELETE: 'Xóa', REPLY: 'Trả lời', HIDE: 'Ẩn', RESTORE: 'Hiện lại' };
+// Generic names such as BANNER_HIDE or VOUCHER_DELETE are built from the entity and the verb.
+const actionLabel = action => {
+    if (actions[action]) return actions[action];
+    const verb = Object.keys(VERBS).find(key => action?.endsWith(`_${key}`));
+    const entity = verb && action.slice(0, -(verb.length + 1));
+    return verb && entities[entity] ? `${VERBS[verb]} ${entities[entity].toLowerCase()}` : action;
+};
 const roles = { R1: 'Quản trị viên', R2: 'Khách hàng', R3: 'Shipper', R4: 'Nhân viên vận hành' };
 const actions = { USER_CREATED: 'Tạo tài khoản', USER_ROLE_CHANGED: 'Đổi vai trò', USER_DISABLED: 'Khóa tài khoản', USER_RESTORED: 'Mở khóa tài khoản', PRODUCT_HIDE: 'Ẩn sản phẩm', PRODUCT_RESTORE: 'Mở bán sản phẩm', PRODUCT_DELETE: 'Xóa sản phẩm', STOCK_COUNT: 'Kiểm kê tồn kho' };
 const fields = { statusId: 'Trạng thái', roleId: 'Vai trò', onHand: 'Tồn kho', reserved: 'Đang giữ thanh toán', quantity: 'Điều chỉnh số lượng', shipperId: 'Mã shipper', fromStatus: 'Trạng thái trước', toStatus: 'Trạng thái sau', status: 'Trạng thái xử lý', returnId: 'Mã yêu cầu trả hàng', returnRequestId: 'Mã yêu cầu trả hàng', refundId: 'Mã hoàn tiền', refundAmount: 'Tiền hoàn', amount: 'Số tiền', deliveryProvider: 'Đơn vị giao hàng', carrier: 'Đơn vị giao hàng', reason: 'Lý do', resellable: 'Có thể bán lại' };
@@ -34,9 +44,12 @@ export function auditChanges(entry) {
 }
 
 function EntityLink({ entry }) {
-    const target = ({ ORDER: `/system/home/order-detail/${entry.entityId}`, USER: `/system/home/edit-user/${entry.entityId}`, PRODUCT: `/system/home/list-product-detail/${entry.entityId}`, INVENTORY: '/system/home/inventory' })[entry.entityType];
+    const target = ({ ORDER: `/system/home/order-detail/${entry.entityId}`, USER: `/system/home/edit-user/${entry.entityId}`, PRODUCT: `/system/home/list-product-detail/${entry.entityId}`, INVENTORY: '/system/home/inventory',
+        BANNER: `/system/home/edit-banner/${entry.entityId}`, BLOG: `/system/home/edit-blog/${entry.entityId}`, VOUCHER: `/system/home/edit-voucher/${entry.entityId}`, VOUCHER_TYPE: `/system/home/edit-typevoucher/${entry.entityId}`,
+        SHIPPING: `/system/home/edit-typeship/${entry.entityId}`, SUPPLIER: `/system/home/edit-supplier/${entry.entityId}`, RECEIPT: `/system/home/detail-receipt/${entry.entityId}` })[entry.entityType];
     const label = `${entities[entry.entityType] || 'Đối tượng'} #${entry.entityId}`;
-    return target && /^\d+$/.test(String(entry.entityId)) ? <Link to={target}>{label}</Link> : <span>{label}</span>;
+    const deleted = String(entry.action || '').endsWith('_DELETE');
+    return target && !deleted && /^\d+$/.test(String(entry.entityId)) ? <Link to={target}>{label}</Link> : <span>{label}</span>;
 }
 
 export default function AdminAudit() {
@@ -80,7 +93,7 @@ export default function AdminAudit() {
         <section className="admin-audit__list" aria-label="Danh sách nhật ký" aria-busy={loading}>
             <div className="admin-audit__toolbar"><strong>{loading ? 'Đang tải nhật ký…' : `${count.toLocaleString('vi-VN')} sự kiện`}</strong><span>Thời gian Việt Nam · Mới nhất trước</span><button className="btn btn-sm btn-outline-secondary" disabled={loading} onClick={() => setRevision(previous => previous + 1)}>Làm mới</button></div>
             <div className="table-responsive"><table className="table align-middle"><thead><tr><th>Thời gian / người thực hiện</th><th>Đối tượng / hành động</th><th>Nội dung</th><th>Trước → Sau</th></tr></thead><tbody>
-                {loading ? <tr><td colSpan={4} className="admin-audit__empty">Đang tải dữ liệu…</td></tr> : rows.length ? rows.map(entry => { const changes = auditChanges(entry); return <tr key={entry.id}><td><time dateTime={entry.createdAt}>{dateText(entry.createdAt)}</time><strong>{entry.actorName || `Tài khoản #${entry.actorId}`}</strong><small>{roles[entry.actorRole] || 'Nhân sự cửa hàng'} · #{entry.actorId}</small></td><td><EntityLink entry={entry} /><small>{actions[entry.action] || (entry.entityType === 'ORDER' ? 'Xử lý đơn hàng' : 'Cập nhật thông tin')}</small></td><td className="admin-audit__summary">{entry.summary || '—'}</td><td>{changes.length ? <dl className="admin-audit__changes">{changes.map((item, index) => <div key={index}><dt>{item.label}</dt><dd><span>{item.before}</span><span aria-label="chuyển thành">→</span><strong>{item.after}</strong></dd></div>)}</dl> : <span className="text-muted">Chi tiết tại đối tượng liên quan</span>}</td></tr>; }) : <tr><td colSpan={4} className="admin-audit__empty">{error ? 'Dữ liệu chưa được tải.' : 'Chưa có sự kiện phù hợp bộ lọc.'}</td></tr>}
+                {loading ? <tr><td colSpan={4} className="admin-audit__empty">Đang tải dữ liệu…</td></tr> : rows.length ? rows.map(entry => { const changes = auditChanges(entry); return <tr key={entry.id}><td><time dateTime={entry.createdAt}>{dateText(entry.createdAt)}</time><strong>{entry.actorName || `Tài khoản #${entry.actorId}`}</strong><small>{roles[entry.actorRole] || 'Nhân sự cửa hàng'} · #{entry.actorId}</small></td><td><EntityLink entry={entry} /><small>{actionLabel(entry.action) !== entry.action ? actionLabel(entry.action) : (entry.entityType === 'ORDER' ? 'Xử lý đơn hàng' : 'Cập nhật thông tin')}</small></td><td className="admin-audit__summary">{entry.summary || '—'}</td><td>{changes.length ? <dl className="admin-audit__changes">{changes.map((item, index) => <div key={index}><dt>{item.label}</dt><dd><span>{item.before}</span><span aria-label="chuyển thành">→</span><strong>{item.after}</strong></dd></div>)}</dl> : <span className="text-muted">Chi tiết tại đối tượng liên quan</span>}</td></tr>; }) : <tr><td colSpan={4} className="admin-audit__empty">{error ? 'Dữ liệu chưa được tải.' : 'Chưa có sự kiện phù hợp bộ lọc.'}</td></tr>}
             </tbody></table></div>
             <div className="admin-audit__pagination"><span>Trang {page}/{pages} · {PAGE_SIZE} sự kiện mỗi trang</span><div><button className="btn btn-outline-secondary" disabled={loading || page <= 1} onClick={() => setPage(previous => previous - 1)}>Trang trước</button><button className="btn btn-outline-secondary" disabled={loading || page >= pages} onClick={() => setPage(previous => previous + 1)}>Trang sau</button></div></div>
         </section>

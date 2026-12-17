@@ -3,10 +3,6 @@ import { readCatalog, readRequest } from './catalogRequest';
 const deleteConfig = (payload) => payload && Object.prototype.hasOwnProperty.call(payload, "data") ? payload : { data: payload };
 
 //==================USER==========================//
-const getAllUsers = (data) => {
-    return axios.get(`/api/get-all-user`, { params: { limit: data.limit, offset: data.offset, keyword: data.keyword } })
-
-}
 const createNewUser = (data) => {
     return axios.post(`/api/create-new-user`, data)
 
@@ -15,20 +11,8 @@ const UpdateUserService = (data) => {
     return axios.put(`/api/update-user`, data)
 
 }
-const DeleteUserService = (userId) => {
-    return axios.delete(`/api/delete-user`, {
-        data: {
-            id: userId
-        }
-    })
-
-}
 const getDetailUserById = (id) => {
     return axios.get(`/api/get-detail-user-by-id`, { params: { id: id } })
-
-}
-const getDetailUserByEmail = (email) => {
-    return axios.get(`/api/get-detail-user-by-email`, { params: { email: email } })
 
 }
 const handleLoginService = (data) => {
@@ -43,10 +27,6 @@ const handleVerifyEmail = (data) => {
 }
 const handleChangePassword = (data) => {
     return axios.post(`/api/changepassword`, data)
-}
-const checkPhonenumberEmail = (data) => {
-    return axios.get(`/api/check-phonenumber-email`, { params: { phonenumber: data.phonenumber, email: data.email } })
-
 }
 //===============ALL CODE========================//
 const getAllCodeService = (type, { activeCatalog = false, signal } = {}) => {
@@ -93,12 +73,6 @@ const getAllProductUser = (data) => {
 const getAllProductAdmin = (data) => {
     return axios.get(`/api/get-all-product-admin`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
 
-}
-const handleBanProductService = (data) => {
-    return axios.post(`/api/unactive-product`, data)
-}
-const handleActiveProductService = (data) => {
-    return axios.post(`/api/active-product`, data)
 }
 const getDetailProductByIdService = (id, { signal, preload } = {}) => {
     return readCatalog('/api/get-detail-product-by-id', { signal, preload, params: { id } })
@@ -156,9 +130,6 @@ const getProductFeatureService = (limit, { signal, preload } = {}) => {
 }
 const getProductNewService = (limit, { signal, preload } = {}) => {
     return readCatalog(`/api/get-product-new`, { signal, preload, params: { limit: limit } })
-}
-const getProductShopcartService = (data) => {
-    return axios.get(`/api/get-product-shopcart`, { params: { userId: data.userId, limit: data.limit } })
 }
 const getProductRecommendService = (data) => {
     return readCatalog(`/api/get-product-recommend`, { signal: data.signal, params: { userId: data.userId, limit: data.limit } })
@@ -308,9 +279,6 @@ const paymentOrderVnpayService = (data) => {
     return axios.post(`/api/payment-order-vnpay`, data)
 
 }
-const confirmOrderVnpay = (data) => {
-    return axios.post(`/api/vnpay_return`, data)
-}
 //=========================ADDRESS USER==============//
 const createNewAddressUserrService = (data) => {
     return axios.post(`/api/create-new-address-user`, data)
@@ -405,9 +373,6 @@ const getAllSupplier = (data) => {
 const createNewReceiptService = (data) => {
     return axios.post(`/api/create-new-receipt`, data)
 }
-const updateReceiptService = (data) => {
-    return axios.put(`/api/update-receipt`, data)
-}
 const deleteReceiptService = (data) => {
     return axios.delete(`/api/delete-receipt`, deleteConfig(data))
 }
@@ -421,14 +386,11 @@ const createNewReceiptDetailService = (data) => {
     return axios.post(`/api/create-new-detail-receipt`, data)
 }
 //======================THIRTY SERVICE==========================//
-const getExchangeRate = () => {
-    return axios.get(`https://tygia.com/json.php?ran=0&gold=0&bank=VIETCOM&date=now`)
-}
 export {
-    getAllUsers, getAllCodeService, createNewUser, DeleteUserService, getDetailUserById, UpdateUserService,
+    getAllCodeService, createNewUser, getDetailUserById, UpdateUserService,
     createAllCodeService, getDetailAllcodeById, UpdateAllcodeService, DeleteAllcodeService, handleLoginService,
     handleSendVerifyEmail, handleVerifyEmail, handleChangePassword, CreateNewProduct, getAllProductUser, getAllProductAdmin,
-    handleBanProductService, handleActiveProductService, getDetailProductByIdService, UpdateProductService,
+    getDetailProductByIdService, UpdateProductService,
     getAllProductDetailByIdService, getAllProductDetailImageByIdService, CreateNewProductDetailService,
     getProductDetailByIdService, UpdateProductDetailService, createNewProductImageService, getProductDetailImageByIdService,
     UpdateProductDetailImageService, DeleteProductDetailImageService, DeleteProductDetailService,
@@ -444,10 +406,10 @@ export {
     deleteAddressUserService, editAddressUserService, getDetailAddressUserByIdService, getAllOrder, getDetailOrder, updateStatusOrderService,
     getAllOrdersByUser, createNewRoom, sendMessage, loadMessage, listRoomOfUser, listRoomOfAdmin, getAllCategoryBlogService,
     createNewcommentService, getAllcommentByBlogIdService, ReplycommentService, deletecommentService, getFeatureBlog, getNewBlog, getCountCardStatistic, getCountStatusOrder,
-    getStatisticByMonth, getStatisticByDay, getStatisticByRange, checkPhonenumberEmail, createNewSupplierService, updateSupplierService, deleteSupplierService, getDetailSupplierByIdService,
-    getAllSupplier, createNewReceiptService, getAllReceipt, getDetailReceiptByIdService, deleteReceiptService, updateReceiptService, createNewReceiptDetailService,
-    getStatisticOverturn, getStatisticProfit, getProductShopcartService, getDetailUserByEmail, getProductRecommendService,
-    getStatisticStockProduct, getExchangeRate, paymentOrderVnpayService, confirmOrderVnpay, paymentOrderVnpaySuccessService
+    getStatisticByMonth, getStatisticByDay, getStatisticByRange, createNewSupplierService, updateSupplierService, deleteSupplierService, getDetailSupplierByIdService,
+    getAllSupplier, createNewReceiptService, getAllReceipt, getDetailReceiptByIdService, deleteReceiptService, createNewReceiptDetailService,
+    getStatisticOverturn, getStatisticProfit, getProductRecommendService,
+    getStatisticStockProduct, paymentOrderVnpayService, paymentOrderVnpaySuccessService
 }
 export const sendForgotPasswordEmail = data => axios.post("/api/send-forgotpassword-email", data);
 export const resetPassword = data => axios.post("/api/forgotpassword-email", data);

@@ -77,11 +77,13 @@ const loadEntries = async (id, key, userId) => {
   }
   return { errCode: 0, data: rows, ...(key === 'productId' ? { reviewEligibility: await reviewEligibility(id, userId) } : {}) };
 };
-const deleteEntry = async data => {
+// Product reviews and blog comments share one table; each delete endpoint only touches its own kind.
+const deleteEntry = async (data, key) => {
   if (!positiveInteger(data.id)) fail('Mã bình luận không hợp lệ.');
-  const deleted = await db.Comment.destroy({ where: { [Op.or]: [{ id: data.id }, { parentId: data.id }] } });
-  if (!deleted) fail('Không tìm thấy bình luận.', 2);
-  return { errCode: 0, errMessage: 'ok' };
+  const entry = await db.Comment.findOne({ where: { id: data.id, [key]: { [Op.ne]: null } }, attributes: ['id'], raw: true });
+  if (!entry) fail(key === 'blogId' ? 'Không tìm thấy bình luận.' : 'Không tìm thấy đánh giá.', 2);
+  await db.Comment.destroy({ where: { [Op.or]: [{ id: data.id }, { parentId: data.id }] } });
+  return { errCode: 0, errMessage: key === 'blogId' ? 'Đã xóa bình luận.' : 'Đã xóa đánh giá.' };
 };
 module.exports = {
   createNewReview: data => resultOf(() => createEntry(data, 'product')),
@@ -90,6 +92,6 @@ module.exports = {
   ReplyComment: data => resultOf(() => createEntry(data, 'blog', true)),
   getAllReviewByProductId: (id, userId) => resultOf(() => loadEntries(id, 'productId', userId)),
   getAllCommentByBlogId: id => resultOf(() => loadEntries(id, 'blogId')),
-  deleteReview: data => resultOf(() => deleteEntry(data)),
-  deleteComment: data => resultOf(() => deleteEntry(data)),
+  deleteReview: data => resultOf(() => deleteEntry(data, 'productId')),
+  deleteComment: data => resultOf(() => deleteEntry(data, 'blogId')),
 };
