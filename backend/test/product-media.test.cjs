@@ -118,6 +118,46 @@ test('invalid identifiers and formats reject before touching database or disk', 
     assert.equal(f.calls.length, 0);
 }));
 
+test('Vercel output serves versioned WebP files and falls back to live rendering for post-build edits', async () => fixture(async f => {
+    const previousVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    const app = express();
+    const directory = path.join(f.root, 'build');
+    app.use(express.static(directory));
+    app.get('/api/media/:type/:id/:version/:variant', createMediaHandler(f.service));
+    const server = app.listen(0, '127.0.0.1');
+    try {
+        const { writeStorefrontMedia } = require('../../scripts/build-storefront-media.cjs');
+        const db = { async query({ sql }) {
+            assert.match(sql, /statusId = 'S1'/);
+            return [[f.row, { ...f.row, id: 2, imageVersion: '0'.repeat(64) }]];
+        } };
+        assert.equal(await writeStorefrontMedia(db, directory), 3);
+        const base = `http://127.0.0.1:${server.address().port}`;
+        for (const url of [productImageUrl(f.row), productImageUrl(f.row, 'detail'), contentImageUrl(f.row, 'banner')]) {
+            assert.match(url, /\.webp$/);
+            const response = await fetch(base + url);
+            assert.equal(response.status, 200);
+            assert.equal(response.headers.get('content-type'), 'image/webp');
+            assert.equal((await sharp(Buffer.from(await response.arrayBuffer())).metadata()).format, 'webp');
+        }
+        assert.equal(f.calls.length, 0);
+        f.row.image = await sharp(f.source).resize(64).png().toBuffer();
+        f.row.imageVersion = imageDigest(f.row.image);
+        const fresh = await fetch(base + productImageUrl(f.row));
+        assert.equal(fresh.status, 200);
+        assert.equal((await sharp(Buffer.from(await fresh.arrayBuffer())).metadata()).width, 64);
+        assert.equal(f.calls.length, 1);
+        const missing = await fetch(base + productImageUrl({ ...f.row, id: 999 }));
+        assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get('cache-control'), 'no-store');
+    } finally {
+        if (previousVercel === undefined) delete process.env.VERCEL;
+        else process.env.VERCEL = previousVercel;
+        await new Promise(resolve => server.close(resolve));
+    }
+}));
+
 test('all ORM image mutation methods update the content version even when updatedAt stays in the same second', () => {
     const hooks = versionedImageHooks();
     const first = { image: 'first', changed: key => key === 'image' }; hooks.beforeSave(first);

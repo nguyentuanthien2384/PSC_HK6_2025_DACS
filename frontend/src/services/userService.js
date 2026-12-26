@@ -69,9 +69,14 @@ const DeleteAllcodeService = (allcodeId) => {
 const CreateNewProduct = (data) => {
     return axios.post(`/api/create-new-product`, data)
 }
-const getAllProductUser = (data) => {
-    return readPublic(`/api/get-all-product-user`, { signal: data.signal, preload: data.preload, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })
-
+const getAllProductUser = ({ signal, preload, limit, offset, sortPrice, sortName, categoryId, brandId, keyword }) => {
+    const params = { limit, offset };
+    if (sortPrice) params.sortPrice = sortPrice;
+    if (sortName) params.sortName = sortName;
+    if (categoryId && categoryId !== 'ALL') params.categoryId = categoryId;
+    if (brandId && brandId !== 'ALL') params.brandId = brandId;
+    if (keyword) params.keyword = keyword;
+    return readPublic('/api/get-all-product-user', { signal, preload, params });
 }
 const getAllProductAdmin = (data) => {
     return axios.get(`/api/get-all-product-admin`, { signal: data.signal, params: { limit: data.limit, offset: data.offset, sortPrice: data.sortPrice, sortName: data.sortName, categoryId: data.categoryId, brandId: data.brandId, keyword: data.keyword } })

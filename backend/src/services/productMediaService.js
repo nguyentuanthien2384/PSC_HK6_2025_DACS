@@ -12,33 +12,11 @@ const models = { 'product-images': 'ProductImage', 'banner-images': 'Banner', 'b
 const filePattern = /^(?:product|banner|blog)-images-\d+-(?:[a-f0-9]{64}|\d{1,16})-(?:card|detail|banner)-v1\.webp$/;
 const mediaError = (status, message) => Object.assign(new Error(message), { status });
 
-function createProductMediaService(db, options = {}) {
-    const vercel = process.env.VERCEL === '1';
+function createImageRenderer(options = {}) {
     const publicDir = path.resolve(options.publicDir || path.join(__dirname, '../../../frontend/public'));
-    const cacheDir = path.resolve(options.cacheDir || (vercel ? path.join(tmpdir(), 'psc-product-media') : path.join(__dirname, '../../.cache/product-media')));
-    const memory = new Map(), pending = new Map(), queue = [];
     const encode = options.encode || (async (source, variant) => sharp(source, { limitInputPixels: 40_000_000, failOn: 'error' })
         .rotate().resize({ width: variants[variant].width, height: variants[variant].height, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: variants[variant].quality, effort: 3 }).timeout({ seconds: 10 }).toBuffer());
-    let memoryBytes = 0, active = 0, pruneTimer;
-    const memoryLimit = 16 * 1024 * 1024;
-    function remember(key, value) {
-        if (memory.has(key)) memoryBytes -= memory.get(key).body.length;
-        memory.delete(key); memory.set(key, value); memoryBytes += value.body.length;
-        while (memoryBytes > memoryLimit || memory.size > 128) {
-            const oldest = memory.keys().next().value;
-            memoryBytes -= memory.get(oldest).body.length; memory.delete(oldest);
-        }
-        return value;
-    }
-    async function limited(work) {
-        if (active >= 2) {
-            if (queue.length >= 30) throw mediaError(503, 'Ảnh đang được xử lý. Vui lòng tải lại.');
-            await new Promise(resolve => queue.push(resolve));
-        } else active++;
-        try { return await work(); }
-        finally { if (queue.length) queue.shift()(); else active--; }
-    }
     async function sourceBuffer(value) {
         const stored = Buffer.isBuffer(value) ? value : Buffer.from(value || '');
         if (!stored.length || stored.length > 24 * 1024 * 1024) throw mediaError(404, 'Ảnh không khả dụng.');
@@ -59,6 +37,37 @@ function createProductMediaService(db, options = {}) {
         }
         // Binary uploads are supported too. Never fetch URLs from stored image data.
         return stored;
+    }
+    return async (value, variant) => {
+        const source = await sourceBuffer(value);
+        try { return await encode(source, variant); }
+        catch { throw mediaError(404, 'Ảnh không hợp lệ.'); }
+    };
+}
+
+function createProductMediaService(db, options = {}) {
+    const render = createImageRenderer(options);
+    const vercel = process.env.VERCEL === '1';
+    const cacheDir = path.resolve(options.cacheDir || (vercel ? path.join(tmpdir(), 'psc-product-media') : path.join(__dirname, '../../.cache/product-media')));
+    const memory = new Map(), pending = new Map(), queue = [];
+    let memoryBytes = 0, active = 0, pruneTimer;
+    const memoryLimit = 16 * 1024 * 1024;
+    function remember(key, value) {
+        if (memory.has(key)) memoryBytes -= memory.get(key).body.length;
+        memory.delete(key); memory.set(key, value); memoryBytes += value.body.length;
+        while (memoryBytes > memoryLimit || memory.size > 128) {
+            const oldest = memory.keys().next().value;
+            memoryBytes -= memory.get(oldest).body.length; memory.delete(oldest);
+        }
+        return value;
+    }
+    async function limited(work) {
+        if (active >= 2) {
+            if (queue.length >= 30) throw mediaError(503, 'Ảnh đang được xử lý. Vui lòng tải lại.');
+            await new Promise(resolve => queue.push(resolve));
+        } else active++;
+        try { return await work(); }
+        finally { if (queue.length) queue.shift()(); else active--; }
     }
     async function prune() {
         const entries = await fs.readdir(cacheDir).catch(() => []);
@@ -93,9 +102,7 @@ function createProductMediaService(db, options = {}) {
                 const row = await db[models[type]].findOne({ where: { id }, attributes: ['id', 'image', 'imageVersion', 'updatedAt'], raw: true });
                 if (!row) throw mediaError(404, 'Không tìm thấy ảnh.');
                 if (imageVersion(row) !== version) return { redirect: type === 'product-images' ? productImageUrl(row, variant) : contentImageUrl(row, type.replace('-images', ''), variant) };
-                const source = await sourceBuffer(row.image);
-                try { body = await encode(source, variant); }
-                catch { throw mediaError(404, 'Ảnh không hợp lệ.'); }
+                body = await render(row.image, variant);
                 // An unwritable cache must not stop the product image from loading.
                 try {
                     await fs.mkdir(cacheDir, { recursive: true });
@@ -120,4 +127,4 @@ function createProductMediaService(db, options = {}) {
     }
     return { get };
 }
-module.exports = { createProductMediaService };
+module.exports = { createProductMediaService, createImageRenderer };

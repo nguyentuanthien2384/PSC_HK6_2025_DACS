@@ -7,6 +7,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#000000" />
   <meta name="description" content="Eiser Shop - cửa hàng thời trang và phụ kiện" />
+  <!-- Start only the current route's public reads while the JS bundle downloads.
+       Same-origin XHR reuses these preloads. Staff detail requests require auth. -->
+  <script>
+    if ('%REACT_APP_SAME_ORIGIN%' === 'true') {
+      const route = location.pathname.replace(/\/+$/, '') || '/';
+      const preload = (href) => {
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'fetch';
+        link.crossOrigin = 'anonymous';
+        link.href = href;
+        document.head.appendChild(link);
+      };
+      if (route === '/') {
+        preload('/api/get-all-banner?limit=6&includeCount=false');
+        preload('/api/get-product-feature?limit=6');
+        preload('/api/get-product-new?limit=8');
+      } else if (route === '/shop') {
+        preload('/api/get-all-product-user?limit=6&offset=0');
+      }
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />

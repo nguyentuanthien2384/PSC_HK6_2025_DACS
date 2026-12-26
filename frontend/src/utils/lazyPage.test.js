@@ -8,9 +8,27 @@ test('intent preloading and navigation share one import and reuse only the page 
     await Page.preload();
     await Page.preload();
     const { rerender } = render(<Page name="Current product" />);
-    expect(await screen.findByText('Current product')).toBeInTheDocument();
+    expect(screen.getByText('Current product')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     rerender(<Page name="Next product" />);
     expect(screen.getByText('Next product')).toBeInTheDocument();
+    expect(loader).toHaveBeenCalledTimes(1);
+});
+
+test('unmounting during an import keeps the code ready for a later visit without mounting stale content', async () => {
+    let finish;
+    const loader = jest.fn(() => new Promise(resolve => { finish = resolve; }));
+    const Page = lazyPage(loader);
+    const { unmount } = render(<Page fallback={<p>Loading details</p>} name="Old" />);
+    expect(screen.getByText('Loading details')).toBeInTheDocument();
+    const pending = Page.preload();
+    await act(async () => {});
+    unmount();
+    finish({ default: ({ name }) => <div>{name}</div> });
+    await pending;
+    render(<Page name="Current" />);
+    expect(screen.getByText('Current')).toBeInTheDocument();
+    expect(screen.queryByText('Old')).not.toBeInTheDocument();
     expect(loader).toHaveBeenCalledTimes(1);
 });
 

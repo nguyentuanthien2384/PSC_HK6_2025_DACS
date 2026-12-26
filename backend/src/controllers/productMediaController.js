@@ -3,7 +3,8 @@ const MEDIA_CACHE = 'public, max-age=31536000, s-maxage=31536000, immutable';
 const MEDIA_CDN_CACHE = 'public, max-age=31536000, immutable';
 function createMediaHandler(service) { return async (req, res, next) => {
     try {
-        const asset = await service.get(req.params.id, req.params.version, req.params.variant, req.params.type);
+        const variant = req.params.variant?.replace(/\.webp$/, '');
+        const asset = await service.get(req.params.id, req.params.version, variant, req.params.type);
         if (asset.redirect) return res.set('Cache-Control', 'no-store').redirect(302, asset.redirect);
         // URLs contain the image version, so browsers and the Vercel CDN may keep them for a year.
         // Without s-maxage / CDN-Cache-Control every first visitor re-ran the DB read and sharp encode.

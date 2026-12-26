@@ -9,3 +9,11 @@ const result = spawnSync(process.execPath, [npm, '--prefix', 'frontend', 'run', 
 });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;
+
+if (result.status === 0 && process.env.VERCEL === '1' && process.env.DB_HOST) {
+    const buildDir = path.resolve(root, 'frontend', process.env.BUILD_PATH || 'build');
+    require('./build-storefront-media.cjs').buildStorefrontMedia(buildDir).catch(error => {
+        // The same URLs are served dynamically when the DB is unavailable at build time.
+        console.warn('Skipping remaining static storefront images:', error.code || error.name);
+    });
+}

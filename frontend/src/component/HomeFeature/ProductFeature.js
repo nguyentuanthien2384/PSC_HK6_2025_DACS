@@ -4,7 +4,7 @@ import ProductCollectionHeader from './ProductCollectionHeader';
 import ProductCollectionState from './ProductCollectionState';
 import './ProductFeature.scss';
 
-function ProductFeature({ title, description, eyebrow = 'Được yêu thích', data = [], loading = false, error = '', hideWhenEmpty = false }) {
+function ProductFeature({ title, description, eyebrow = 'Được yêu thích', data = [], loading = false, error = '', hideWhenEmpty = false, priority = false }) {
     const titleId = useId();
     const carouselRef = useRef(null);
     const [navigation, setNavigation] = useState({ previous: false, next: false });
@@ -71,12 +71,13 @@ function ProductFeature({ title, description, eyebrow = 'Được yêu thích', 
                     <ProductCollectionState loading={loading} error={error} carousel />
                 ) : (
                     <div ref={carouselRef} className="product-collection__carousel" role="list" aria-label={title} tabIndex={0}>
-                        {data.map((item) => {
+                        {data.map((item, index) => {
                             const detail = item.productDetail?.[0];
                             return (
                                 <div key={item.id} role="listitem" className="product-collection__item">
                                     <ItemProduct
                                         id={item.id}
+                                        eager={priority && index < 2}
                                         name={item.name}
                                         brand={item.brandData?.value}
                                         img={detail?.productImage?.[0]?.image}

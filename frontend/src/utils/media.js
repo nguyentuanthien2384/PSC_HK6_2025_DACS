@@ -12,6 +12,7 @@ export function resolveMediaImages(value, apiBaseUrl) {
 }
 
 export function productThumbnail(image) {
-    return typeof image === 'string' && /\/api\/media\/product-images\/\d+\/(?:\d+|[a-f0-9]{64})\/detail$/.test(image)
-        ? image.replace(/\/detail$/, '/card') : image;
+    return typeof image === 'string'
+        ? image.replace(/(\/api\/media\/product-images\/\d+\/(?:\d+|[a-f0-9]{64})\/)detail(\.webp)?$/, '$1card$2')
+        : image;
 }

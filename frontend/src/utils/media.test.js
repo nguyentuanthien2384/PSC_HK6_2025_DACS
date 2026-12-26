@@ -8,6 +8,8 @@ test('backend media images work across storefront and API origins throughout cat
 test('only versioned product gallery images use smaller thumbnails while main and other media sources are retained', () => {
     expect(productThumbnail('http://localhost:6969/api/media/product-images/1/123456/detail')).toBe('http://localhost:6969/api/media/product-images/1/123456/card');
     expect(productThumbnail(`/api/media/product-images/1/${'a'.repeat(64)}/detail`)).toBe(`/api/media/product-images/1/${'a'.repeat(64)}/card`);
+    const path = `/api/media/product-images/1/${'a'.repeat(64)}`;
+    expect(productThumbnail(`${path}/detail.webp`)).toBe(`${path}/card.webp`);
     for (const image of ['https://example.com/detail', '/api/media/blog-images/1/123/detail', 'data:image/png;base64,AA==', null]) expect(productThumbnail(image)).toBe(image);
 });
 

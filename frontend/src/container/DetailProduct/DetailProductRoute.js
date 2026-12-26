@@ -1,12 +1,11 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { getDetailProductByIdService } from '../../services/userService';
-import { lazyWithPreload } from '../../utils/lazyPage';
-import PageLoadBoundary from '../../component/PageLoadBoundary';
+import { lazyPage } from '../../utils/lazyPage';
 import '../../component/Product/InfoDetailProduct.scss';
 import './DetailProductPage.scss';
 
-const DetailProductPage = lazyWithPreload(() => import('./DetailProductPage'));
+const DetailProductPage = lazyPage(() => import('./DetailProductPage'), 'div');
 
 export default function DetailProductRoute() {
     const { id } = useParams();
@@ -63,9 +62,7 @@ function ProductDetailLoader({ id, preview }) {
                 <Link to="/shop">Quay lại cửa hàng</Link>
             </div>
         ) : (
-            <PageLoadBoundary as="div"><Suspense fallback={waiting}>
-                <DetailProductPage id={id} product={current?.product} pending={waiting} />
-            </Suspense></PageLoadBoundary>
+            <DetailProductPage id={id} product={current?.product} pending={waiting} fallback={waiting} />
         )}
     </main>;
 }

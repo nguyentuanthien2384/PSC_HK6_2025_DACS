@@ -54,7 +54,9 @@ Các thiết lập dưới đây giúp trang chủ, trang cửa hàng và trang 
 1. **Chạy migration index.** Migration `zzzzzzzzzzzzz-20261217-catalog-performance-indexes.js` thêm index cho các cột khóa ngoại của sản phẩm, biến thể, ảnh, tồn kho và bình luận. Thiếu các index này, mỗi truy vấn danh sách phải quét cả bảng ảnh. Migration chạy lại an toàn: index đã có sẽ được bỏ qua. Chạy bằng lệnh migration ở mục "Chuẩn bị MySQL".
 2. **Đặt MySQL cùng khu vực với function.** `vercel.json` chạy function ở `fra1` (Frankfurt). Nếu dịch vụ Aiven ở khu vực khác (ví dụ Singapore), mỗi truy vấn tốn thêm khoảng 150–300 ms đi về. Chọn Aiven ở Frankfurt, hoặc đổi `regions` trong `vercel.json` sang khu vực gần database.
 3. **Ảnh và dữ liệu công khai được CDN giữ lại.**
-   - Ảnh `/api/media/...` có phiên bản trong URL, nên CDN của Vercel giữ một năm. Mỗi ảnh chỉ phải xử lý bằng sharp một lần cho mỗi khu vực, thay vì mỗi lượt khách mới.
+   - Khi có `VERCEL=1` và `DB_HOST`, bước build đọc tối đa 6 banner và 128 ảnh sản phẩm đang bán, theo ID ảnh tăng dần. Script tạo WebP cho thẻ sản phẩm và trang chi tiết trong `frontend/build/api/media`. Log build ghi số tệp đã tạo. Giá và tồn kho vẫn lấy từ API.
+   - Ảnh có phiên bản trong URL và được lưu đệm tối đa một năm. Ảnh mới, ảnh ngoài giới hạn hoặc ảnh chưa tạo được lúc build vẫn do Express xử lý khi người mua mở trang. Đổi ảnh trong quản trị sẽ tạo URL mới mà không cần triển khai lại.
+   - Khi mở trực tiếp `/` hoặc `/shop` trên Vercel, trình duyệt tải trước các danh sách công khai song song với JavaScript. Nếu đổi bộ lọc mặc định hay số sản phẩm mỗi trang, cần đồng bộ URL trong `frontend/public/index.html` với `userService.js`.
    - Danh sách sản phẩm, chi tiết sản phẩm, banner, bài viết và bộ lọc được CDN giữ 60 giây. Sau đó CDN vẫn trả bản cũ tối đa 5 phút trong khi lấy bản mới ở nền.
    - Khách đã đăng nhập vẫn dùng chung bản cache này, vì các request công khai không gửi token. Riêng nhân viên và quản trị viên luôn nhận dữ liệu mới nhất.
    - Vì trang chi tiết được cache, lượt xem chỉ được đếm khi CDN lấy bản mới, nên số lượt xem thấp hơn thực tế.

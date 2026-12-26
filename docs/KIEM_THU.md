@@ -11,26 +11,26 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 
 `npm run test:count` đọc mọi file `backend/test/*.test.cjs`, `frontend/src/**/*.test.js` và `scripts/*.test.cjs`, rồi đếm các khai báo `test(...)` / `it(...)`. Mỗi bộ MySQL có một TC rỗng `{ skip: true }` dùng làm chỗ giữ khi không bật `RUN_DB_TESTS`. Các TC này không được tính. Một vài TC sinh ra trong vòng lặp được tính là 1. Chạy lại lệnh sau mỗi lần thêm test để bảng luôn đúng.
 
-## 2. Tổng hợp số lượng TC (cập nhật 17/12/2026)
+## 2. Tổng hợp số lượng TC (cập nhật 26/12/2026)
 
 | Module | Backend | Frontend | Tổng TC | Số file |
 |---|---:|---:|---:|---:|
 | Thống kê & báo cáo | 23 | 17 | 40 | 6 |
-| Sản phẩm & danh mục | 66 | 83 | 149 | 30 |
+| Sản phẩm & danh mục | 67 | 84 | 151 | 30 |
 | Thanh toán & voucher | 54 | 25 | 79 | 9 |
 | Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
 | Giỏ hàng | 2 | 7 | 9 | 3 |
 | Kho, nhập hàng & nhà cung cấp | 10 | 17 | 27 | 7 |
 | Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
 | Thông báo & chat | 3 | 13 | 16 | 3 |
-| Hạ tầng & tiện ích | 53 | 44 | 97 | 19 |
-| **Tổng** | **315** | **294** | **609** | **105** |
+| Hạ tầng & tiện ích | 53 | 45 | 98 | 19 |
+| **Tổng** | **316** | **296** | **612** | **105** |
 
 | Loại kiểm thử | Công cụ | Số TC |
 |---|---|---:|
-| Đơn vị / HTTP backend | `node:test`, DB giả lập | 259 |
+| Đơn vị / HTTP backend | `node:test`, DB giả lập | 260 |
 | Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
-| Giao diện frontend | Jest + React Testing Library | 294 |
+| Giao diện frontend | Jest + React Testing Library | 296 |
 
 Các TC đã thêm trong các lần cập nhật gần đây:
 
@@ -199,10 +199,13 @@ Các trang quản trị cũ trước đây xóa ngay khi bấm, không hỏi l�
 
 | ID | Tình huống | Dữ liệu / bước | Kết quả mong đợi | Tự động |
 |---|---|---|---|---|
-| HN-01 | Ảnh sản phẩm được CDN giữ | Mở trang cửa hàng hai lần trên production | Lần hai ảnh trả `x-vercel-cache: HIT`; header có `s-maxage=31536000` | `storefront-cache.test.cjs` + `benchmark:catalog` |
+| HN-01 | Ảnh sản phẩm được CDN giữ | Mở trang cửa hàng hai lần trên production với hai phiên mới | Lần hai ảnh trả `x-vercel-cache: HIT` và có `max-age=31536000` | `storefront-cache.test.cjs` + `benchmark:catalog` |
 | HN-02 | Danh sách / chi tiết được CDN giữ | Gọi `/api/get-all-product-user`, `/api/get-detail-product-by-id` khi chưa đăng nhập | `Cache-Control` có `s-maxage=60, stale-while-revalidate=300` | `storefront-cache.test.cjs` |
 | HN-03 | Khách đã đăng nhập dùng chung cache | Đăng nhập khách hàng, mở cửa hàng | Request danh sách không có header Authorization | `catalogRequest.test.js`, `axios.test.js` |
 | HN-04 | Nhân viên luôn thấy dữ liệu mới | Đăng nhập R1/R4, mở chi tiết sản phẩm đã ẩn | Request có token, phản hồi `private, no-store` | `storefront-cache.test.cjs` |
 | HN-05 | Index cơ sở dữ liệu | Chạy migration hai lần | Lần hai không tạo index trùng; mọi bảng và cột đều tồn tại | `storefront-cache.test.cjs` |
 | HN-06 | Đánh giá sản phẩm | Sản phẩm có nhiều đánh giá và phản hồi | Luôn 3 truy vấn: đánh giá gốc, phản hồi, tác giả | `product-reviews.test.cjs` |
 | HN-07 | Gói JavaScript chính | Mở trang chủ khi chưa đăng nhập | Không tải `socket.io-client` | `NotificationsBell.test.js` + Thủ công (tab Network) |
+| HN-08 | Tải trước dữ liệu | Mở trực tiếp `/` và `/shop` trên Vercel | Mỗi danh sách chỉ tải một lần, kể cả khi bộ lọc mặc định để trống | `catalogRequest.test.js` + Thủ công (tab Network) |
+| HN-09 | Ảnh trước và sau build | Xem ảnh hiện có rồi đổi ảnh trong môi trường thử | Ảnh tĩnh bỏ qua DB, ảnh mới trả WebP qua API và ảnh thiếu không được lưu đệm | `product-media.test.cjs` |
+| HN-10 | Mở lại trang | Rời trang trong khi tải mã giao diện rồi quay lại | Hiển thị ngay khi mã đã sẵn sàng và dùng dữ liệu của lần truy cập mới | `lazyPage.test.js` |

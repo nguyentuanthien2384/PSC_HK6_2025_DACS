@@ -5,17 +5,23 @@ function imageVersion(row) {
     const timestamp = new Date(row?.updatedAt || 0).getTime();
     return String(Number.isFinite(timestamp) ? timestamp : 0);
 }
+// On Vercel a matching build artifact can answer the request before Express.
+// New versions and legacy extensionless URLs still reach the media handler.
+function mediaUrl(row, type, variant) {
+    const suffix = process.env.VERCEL === '1' && type !== 'blog' ? '.webp' : '';
+    return `/api/media/${type}-images/${row.id}/${imageVersion(row)}/${variant}${suffix}`;
+}
 function productImageUrl(row, variant = 'card') {
     if (!row || !Number.isSafeInteger(Number(row.id)) || Number(row.id) <= 0) return '';
     if (!['card', 'detail'].includes(variant)) throw new Error('Unsupported product image variant');
-    return `/api/media/product-images/${row.id}/${imageVersion(row)}/${variant}`;
+    return mediaUrl(row, 'product', variant);
 }
 function imageDigest(value) {
     return crypto.createHash('sha256').update(Buffer.isBuffer(value) ? value : Buffer.from(value || '')).digest('hex');
 }
 function contentImageUrl(row, type, variant = type === 'banner' ? 'banner' : 'card') {
     if (!['banner', 'blog'].includes(type) || !row || !Number.isSafeInteger(Number(row.id)) || Number(row.id) <= 0) return '';
-    return `/api/media/${type}-images/${row.id}/${imageVersion(row)}/${variant}`;
+    return mediaUrl(row, type, variant);
 }
 function versionedImageHooks() {
     return {

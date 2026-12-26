@@ -15,6 +15,15 @@
   },
   "headers": [
     {
+      "source": "/api/media/:type(product-images|banner-images)/:id(\\d+)/:version([a-f0-9]{64})/:variant(card|detail|banner).webp",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
       "source": "/static/:kind(js|css|media)/:file([a-zA-Z0-9_.~-]+\\.[a-f0-9]{8,}(?:\\.chunk)?\\.[a-zA-Z0-9]+)",
       "headers": [
         {

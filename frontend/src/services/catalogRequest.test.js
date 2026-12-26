@@ -1,6 +1,7 @@
 import { readCatalog, readPublic, readRequest } from './catalogRequest';
 import axios from '../axios';
 import { setAuth } from '../utils/token';
+import { getAllProductUser } from './userService';
 
 jest.mock('../axios', () => ({ get: jest.fn() }));
 
@@ -13,6 +14,18 @@ const deferred = () => {
 const tick = () => Promise.resolve();
 
 beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); });
+
+test('empty shop controls and All share the startup URL while active filters retain their values', async () => {
+    axios.get.mockResolvedValue({ errCode: 0, data: [] });
+    const page = { limit: 6, offset: 0 };
+    await getAllProductUser({ ...page, preload: true, categoryId: '', brandId: '', sortPrice: '', sortName: '', keyword: '' });
+    await getAllProductUser({ ...page, categoryId: 'ALL', brandId: 'ALL' });
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledWith('/api/get-all-product-user', expect.objectContaining({ params: page, skipAuth: true }));
+    const filters = { ...page, offset: 6, keyword: 'áo', brandId: 'B1', categoryId: 'C1', sortPrice: true };
+    await getAllProductUser(filters);
+    expect(axios.get.mock.calls.at(-1)[1].params).toEqual(filters);
+});
 
 test('simultaneous catalog reads share transport and every later read refreshes inventory', async () => {
     const network = deferred();

@@ -41,6 +41,7 @@ function ItemProduct({ id, type, name, brand, img, discountPrice, price, badge, 
                             src={thumbnail}
                             alt={productName}
                             loading={eager ? 'eager' : 'lazy'}
+                            fetchPriority={eager ? 'high' : 'auto'}
                             decoding="async"
                             width="480"
                             height="480"

@@ -89,12 +89,14 @@ function HomePage() {
                 eyebrow="Dành riêng cho bạn"
                 description="Thêm lựa chọn phù hợp với phong cách bạn yêu thích."
                 {...recommendations}
+                priority
                 hideWhenEmpty
             />
             <ProductFeature
                 title="Sản phẩm đặc trưng"
                 description="Những thiết kế nổi bật, dễ dàng kết hợp cùng phong cách của bạn."
                 {...featured}
+                priority={!recommendations.loading && !recommendations.data.length}
             />
             <NewProductFeature
                 title="Sản phẩm mới"
