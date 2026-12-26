@@ -155,11 +155,27 @@ test.each([
     render(<InfoDetailProduct dataProduct={product} userId={42} />);
 
     expect(screen.getByText('Liên hệ')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Chưa mở bán trực tuyến');
     expect(quantityInput()).toBeDisabled();
     expect(addButton()).toBeDisabled();
     fireEvent.click(addButton());
     expect(addItemCartStart).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
+});
+
+test('a contact-only variant shows its illustration and material with no invented sizes or zero price', () => {
+    const product = makeProduct();
+    product.productDetail = [{
+        id: 165, nameDetail: 'Vải', originalPrice: null, discountPrice: null, productDetailSize: [],
+        productImage: [{ id: 275, image: '/illustration.webp', caption: 'Minh họa quần thể thao bằng vải' }],
+    }];
+    render(<InfoDetailProduct dataProduct={product} userId={42} />);
+    expect(screen.getByRole('combobox')).toHaveDisplayValue('Vải');
+    expect(screen.getByRole('img', { name: 'Minh họa quần thể thao bằng vải' })).toHaveAttribute('src', '/illustration.webp');
+    expect(screen.getByText('Liên hệ')).toBeInTheDocument();
+    expect(screen.queryByText('Kích thước')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Chưa mở bán trực tuyến');
+    expect(addButton()).toBeDisabled();
 });
 
 test('a missing discount price still permits purchase when an original price is available', () => {

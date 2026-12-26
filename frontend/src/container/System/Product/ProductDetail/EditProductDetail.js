@@ -27,9 +27,9 @@ const EditProductDetail = (props) => {
     let setStateProductdetail = (data) => {
         setInputValues({
             ...inputValues,
-            ["originalPrice"]: data.originalPrice,
+            originalPrice: data.originalPrice ?? '',
             ["stock"]: data.stock,
-            ["discountPrice"]: data.discountPrice,
+            discountPrice: data.discountPrice ?? '',
             ["nameDetail"]: data.nameDetail,
             ["description"]: data.description,
         })

@@ -30,6 +30,9 @@ function InfoDetailProduct({ dataProduct, userId, sendDataFromInforDetail }) {
     const originalPrice = validPrice(detail?.originalPrice) ? Number(detail.originalPrice) : null;
     const hasDiscount = sellingPrice !== null && originalPrice !== null && sellingPrice < originalPrice;
     const purchasable = !!size && stock > 0 && sellingPrice !== null;
+    const availability = sellingPrice === null
+        ? 'Chưa mở bán trực tuyến'
+        : purchasable ? `${stock} sản phẩm có sẵn cho lựa chọn này` : 'Lựa chọn này hiện chưa có hàng';
 
     useEffect(() => {
         const first = details.find((item) => item.productDetailSize?.some((option) => Number(option.stock) > 0)) || details[0];
@@ -116,7 +119,7 @@ function InfoDetailProduct({ dataProduct, userId, sendDataFromInforDetail }) {
                     </fieldset>
                 )}
                 <p className={purchasable ? 'product-buy__availability' : 'product-buy__availability is-unavailable'} role="status">
-                    <span aria-hidden="true" />{purchasable ? `${stock} sản phẩm có sẵn cho lựa chọn này` : 'Lựa chọn này hiện chưa có hàng'}
+                    <span aria-hidden="true" />{availability}
                 </p>
                 <div className="product-buy__purchase">
                     <div className="product-buy__quantity">

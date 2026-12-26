@@ -59,8 +59,8 @@ const ManageProductDetail = () => {
                                             <tr key={item.id}>
                                                 <td>{numberPage * PAGINATION.pagerow + index + 1}</td>
                                                 <td>{item.nameDetail}</td>
-                                                <td>{CommonUtils.formatter.format(item.originalPrice)}</td>
-                                                <td>{CommonUtils.formatter.format(item.discountPrice)}</td>
+                                                <td>{item.originalPrice == null ? 'Liên hệ' : CommonUtils.formatter.format(item.originalPrice)}</td>
+                                                <td>{item.discountPrice == null ? '—' : CommonUtils.formatter.format(item.discountPrice)}</td>
                                                 <td>
                                                     <Link to={`/system/home/list-product-detail-image/${item.id}`}>View</Link>
                                                     &nbsp; &nbsp;

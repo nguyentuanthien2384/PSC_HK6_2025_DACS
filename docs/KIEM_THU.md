@@ -16,7 +16,7 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 | Module | Backend | Frontend | Tổng TC | Số file |
 |---|---:|---:|---:|---:|
 | Thống kê & báo cáo | 23 | 17 | 40 | 6 |
-| Sản phẩm & danh mục | 67 | 84 | 151 | 30 |
+| Sản phẩm & danh mục | 67 | 85 | 152 | 30 |
 | Thanh toán & voucher | 54 | 25 | 79 | 9 |
 | Đơn hàng, giao hàng & trả hàng | 65 | 48 | 113 | 15 |
 | Giỏ hàng | 2 | 7 | 9 | 3 |
@@ -24,18 +24,19 @@ npm run test:count       # in lại bảng tổng hợp số TC ở mục 2
 | Tài khoản, phân quyền & địa chỉ | 39 | 40 | 79 | 13 |
 | Thông báo & chat | 3 | 13 | 16 | 3 |
 | Hạ tầng & tiện ích | 53 | 45 | 98 | 19 |
-| **Tổng** | **316** | **296** | **612** | **105** |
+| **Tổng** | **316** | **297** | **613** | **105** |
 
 | Loại kiểm thử | Công cụ | Số TC |
 |---|---|---:|
 | Đơn vị / HTTP backend | `node:test`, DB giả lập | 260 |
 | Tích hợp MySQL (tùy chọn) | `node:test` + MySQL thật | 56 |
-| Giao diện frontend | Jest + React Testing Library | 296 |
+| Giao diện frontend | Jest + React Testing Library | 297 |
 
 Các TC đã thêm trong các lần cập nhật gần đây:
 
 | File | TC mới | Nội dung |
 |---|---:|---|
+| `frontend/src/component/Product/InfoDetailProduct.test.js` | 1 | Phiên bản chỉ có ảnh minh họa và chất liệu hiển thị giá “Liên hệ”, không cho thêm vào giỏ hàng |
 | `backend/test/statistics.test.cjs` | 6 | Đồ thị doanh thu theo khoảng ngày |
 | `backend/test/admin-catalog.test.cjs` | 4 | Xóa sản phẩm |
 | `frontend/src/container/System/Home.test.js` | 4 | Biểu đồ nhiều ngày trên trang thống kê |
