@@ -35,6 +35,7 @@ test('deleting a receipt asks first, reloads on success and shows the server rea
     await screen.findByText('Nhà cung cấp không còn tồn tại');
     confirm.mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole('button', { name: 'Xóa phiếu nhập 12' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xóa phiếu nhập 12' })).toBeEnabled());
     expect(deleteReceiptService).not.toHaveBeenCalled();
     deleteReceiptService.mockResolvedValueOnce({ errCode: 2, errMessage: 'Không thể xóa phiếu nhập của hàng đã kiểm kê; cần giữ nguồn gốc tồn kho.' });
     confirm.mockReturnValueOnce(true);

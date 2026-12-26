@@ -4,8 +4,8 @@ import NotificationsBell from './NotificationsBell';
 import * as operations from '../../services/notificationService';
 import socketIOClient from 'socket.io-client';
 
-const mockSocket = { handlers: {}, on: jest.fn((name, handler) => { mockSocket.handlers[name] = handler; }), disconnect: jest.fn() };
-jest.mock('socket.io-client', () => ({ __esModule: true, default: { connect: jest.fn(() => mockSocket) } }));
+const mockSocket = { handlers: {}, on(name, handler) { this.handlers[name] = handler; }, disconnect: jest.fn() };
+jest.mock('socket.io-client', () => ({ __esModule: true, default: { connect: jest.fn() } }));
 jest.mock('../../axios', () => ({ API_BASE_URL: 'http://api.test' }));
 jest.mock('../../utils/token', () => ({ getToken: () => 'token-1' }));
 
@@ -19,6 +19,8 @@ const item = { id: 40, title: 'Đơn đang giao', message: 'Đơn #12 đã đư�
 const result = (data = [item], unreadCount = 3) => ({ errCode: 0, unreadCount, data, count: data.length });
 beforeEach(() => {
     jest.clearAllMocks(); mockPath = '/system/home';
+    mockSocket.handlers = {};
+    socketIOClient.connect.mockReturnValue(mockSocket);
     operations.getNotifications.mockResolvedValue(result());
     operations.readNotification.mockResolvedValue({ errCode: 0 });
     operations.readAllNotifications.mockResolvedValue({ errCode: 0 });
