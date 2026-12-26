@@ -7,6 +7,10 @@ const isAdmin = actor => !!actor && ['R1', 'R4'].includes(actor.roleId);
 const validId = value => ['number', 'string'].includes(typeof value) && positiveInteger(value);
 const sameId = (left, right) => validId(left) && validId(right) && Number(left) === Number(right);
 const safeShipperFields = ['id', 'firstName', 'lastName', 'phonenumber', 'roleId', 'statusId'];
+const maxDeliveryAttempts = () => {
+    const limit = Number(process.env.DELIVERY_MAX_ATTEMPTS);
+    return Number.isInteger(limit) && limit > 0 ? limit : 3;
+};
 
 function validateImage(image) {
     if (typeof image !== 'string' || image.length > 8 * 1024 * 1024 ||
@@ -34,8 +38,12 @@ function createDeliveryService(db) {
         if (typeof value !== 'string' || value.trim().length < 3 || value.trim().length > 1000) fail(`${label} phải có từ 3 đến 1000 ký tự.`);
         return value.trim();
     };
-    const orderResult = (order, message) => ({ errCode: 0, errMessage: message, orderId: order.id,
-        data: order.get ? order.get({ plain: true }) : { ...order } });
+    const orderResult = (order, message) => {
+        const data = { ...(order.get ? order.get({ plain: true }) : order) };
+        // The detail endpoint serves the proof. Echoing a BLOB as a JSON byte array can exceed the response limit.
+        delete data.image;
+        return { errCode: 0, errMessage: message, orderId: order.id, data };
+    };
     const canManage = (order, address, actor, status) => {
         if (isAdmin(actor)) return true;
         if (!actor) return false;
@@ -218,8 +226,7 @@ function createDeliveryService(db) {
         const order = await loadDeliveryOrder(data.orderId, tx); requireInternalCourier(order, actor);
         if (order.statusId === 'S5') return orderResult(order, 'Đơn hàng đang được giao.');
         if (order.statusId !== 'S8') fail('Chỉ đơn giao thất bại mới được giao lại.', 2);
-        const configuredLimit = Number(process.env.DELIVERY_MAX_ATTEMPTS || 3);
-        const limit = Number.isInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 3;
+        const limit = maxDeliveryAttempts();
         if (Number(order.deliveryAttempts) >= limit) fail(`Đã giao thất bại ${limit} lần. Vui lòng hoàn hàng về kho.`, 2);
         order.statusId = 'S5'; await order.save({ transaction: tx });
         await event(order, actor, 'DELIVERY_RETRY', 'Đang giao lại đơn hàng', 'Người giao hàng bắt đầu một lượt giao lại.', tx,
@@ -258,7 +265,7 @@ function createDeliveryService(db) {
 
     const availableWhere = () => ({ statusId: 'S4', [Op.or]: [{ shipperId: null }, { shipperId: 0 }],
         [Op.and]: [{ [Op.or]: [{ deliveryProvider: 'internal' }, { deliveryProvider: null }] }] });
-    return { confirmOrder, updateStatusOrder, updateImageOrder, rateShipper, ratingSummary, ratingSummaries, shipperSummary, getActiveShippers, availableWhere,
+    return { confirmOrder, updateStatusOrder, updateImageOrder, rateShipper, ratingSummary, ratingSummaries, shipperSummary, getActiveShippers, availableWhere, maxDeliveryAttempts,
         reportDeliveryFailure, retryDelivery, startReturnToWarehouse, receiveUndeliveredReturn };
 }
 

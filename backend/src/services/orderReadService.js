@@ -30,6 +30,51 @@ function createOrderReadService(db, delivery) {
         return model && keys.length ? model.findAll({ where: { [field]: { [Op.in]: keys } }, raw: true, ...options }) : Promise.resolve([]);
     };
 
+    // A courier can open the authorized order detail for products, events and proof images.
+    async function deliveryPreviews(orders, actor) {
+        const legacy = orders.filter(order => order.totalPrice == null);
+        const [addresses, payments] = await Promise.all([
+            read(db.AddressUser, 'id', orders.map(order => order.addressUserId), { attributes: ['id', 'shipAdress'] }),
+            read(db.PaymentSession, 'orderId', orders.filter(order => Number(order.isPaymentOnlien) === 1).map(order => order.id),
+                { attributes: ['orderId', 'provider', 'providerPaymentId'] }),
+            // Older orders require line items and voucher data to reconstruct the COD amount.
+            hydrateOrders(legacy, actor)
+        ]);
+        const addressById = indexBy(addresses), paymentByOrder = indexBy(payments, 'orderId');
+        return orders.map(order => {
+            const { id, statusId, createdAt, totalPrice, isPaymentOnlien, deliveryProvider } = order;
+            const address = addressById.get(Number(order.addressUserId));
+            const payment = paymentByOrder.get(Number(id));
+            return {
+                id, statusId, createdAt, totalPrice, isPaymentOnlien, deliveryProvider,
+                addressUser: address ? { shipAdress: address.shipAdress } : null,
+                paymentSession: payment ? { provider: payment.provider, isDemo: /^DEMO-/i.test(payment.providerPaymentId || '') } : null
+            };
+        });
+    }
+
+    async function deliveryHistory(shipperId) {
+        const orders = await db.OrderProduct.findAll({
+            where: { shipperId, statusId: { [Op.in]: ['S6', 'S10'] } },
+            attributes: ['id', 'shipperId', 'statusId', 'addressUserId', 'deliveredAt', 'warehouseReceivedAt', 'createdAt'],
+            raw: true
+        });
+        const [addresses, ratings] = await Promise.all([
+            read(db.AddressUser, 'id', orders.map(order => order.addressUserId), {
+                attributes: ['id', 'shipName', 'shipAdress', 'shipPhonenumber']
+            }),
+            read(db.ShipperRating, 'orderId', orders.map(order => order.id), {
+                attributes: ['orderId', 'rating', 'comment', 'createdAt']
+            })
+        ]);
+        const addressById = indexBy(addresses), ratingByOrder = indexBy(ratings, 'orderId');
+        const completed = order => new Date(order.warehouseReceivedAt || order.deliveredAt || order.createdAt).getTime();
+        return orders.sort((a, b) => completed(b) - completed(a) || b.id - a.id).map(order => ({
+            ...order, addressUser: addressById.get(Number(order.addressUserId)) || null,
+            shipperRating: ratingByOrder.get(Number(order.id)) || null
+        }));
+    }
+
     async function hydrateOrders(orders, actor, options = {}) {
         if (!orders.length) return orders;
         const orderIds = orders.map(order => order.id);
@@ -74,6 +119,12 @@ function createOrderReadService(db, delivery) {
             order.image = decodeImage(order.image);
             order.addressUser = addressById.get(Number(order.addressUserId)) || null;
             order.userData = order.addressUser ? customerById.get(Number(order.addressUser.userId)) || null : null;
+            if (actor?.roleId === 'R3' && order.statusId === 'S4' && !Number(order.shipperId)) {
+                // Unassigned couriers only need the destination to decide whether to claim.
+                if (order.addressUser) order.addressUser = { shipAdress: order.addressUser.shipAdress };
+                order.userData = null;
+                order.note = null;
+            }
             const shipper = shipperById.get(Number(order.shipperId));
             order.shipperData = shipper ? { ...shipper, ...summaries.get(Number(order.shipperId)) } : null;
             order.shipperRating = ratingByOrder.get(Number(order.id)) || null;
@@ -116,7 +167,7 @@ function createOrderReadService(db, delivery) {
         }
         return orders;
     }
-    return { hydrateOrders };
+    return { hydrateOrders, deliveryHistory, deliveryPreviews };
 }
 
 module.exports = { createOrderReadService };

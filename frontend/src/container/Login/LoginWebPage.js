@@ -6,10 +6,16 @@ import { setAuth } from "../../utils/token";
 import "./LoginWebPage.css";
 
 export default function LoginWebPage() {
-    const [register, setRegister] = useState(false);
+    const [params, setParams] = useSearchParams();
+    const register = params.get("mode") === "register";
     const [busy, setBusy] = useState(false);
     const [values, setValues] = useState({ email: "", password: "", lastName: "", phonenumber: "", passwordCon: "" });
-    const [params] = useSearchParams();
+    const switchMode = () => {
+        const query = new URLSearchParams(params);
+        if (register) query.delete("mode");
+        else query.set("mode", "register");
+        setParams(query);
+    };
     const onChange = ({ target: { name, value } }) => setValues((previous) => ({ ...previous, [name]: value }));
 
     const submit = async (event) => {
@@ -42,19 +48,18 @@ export default function LoginWebPage() {
         }
     };
 
-    return <div className="box-login"><div className="login-container"><section id="formHolder"><div className="row">
-        <div className="col-sm-6 brand"><Link to="/" className="logo">MR <span>.</span></Link><div className="heading"><h2>Easier</h2><p>Sự lựa chọn của bạn</p></div></div>
-        <div className="col-sm-6 form"><div className="login form-peice"><form className="login-form" onSubmit={submit}>
-            <h3>{register ? "Tạo tài khoản" : "Đăng nhập"}</h3>
+    return <main className="box-login">
+        <form className="login-form" onSubmit={submit}>
+            <h1>{register ? "Tạo tài khoản" : "Đăng nhập"}</h1>
             {register && <div className="form-group"><label htmlFor="lastName">Họ và tên</label><input id="lastName" name="lastName" value={values.lastName} onChange={onChange} autoComplete="name" required /></div>}
             <div className="form-group"><label htmlFor="loginemail">Địa chỉ email</label><input id="loginemail" name="email" type="email" value={values.email} onChange={onChange} autoComplete="email" required /></div>
             {register && <div className="form-group"><label htmlFor="phonenumber">Số điện thoại</label><input id="phonenumber" name="phonenumber" type="tel" value={values.phonenumber} onChange={onChange} autoComplete="tel" /></div>}
             <div className="form-group"><label htmlFor="loginPassword">Mật khẩu</label><input id="loginPassword" name="password" type="password" value={values.password} onChange={onChange} autoComplete={register ? "new-password" : "current-password"} minLength={register ? 8 : undefined} required /></div>
             {register && <div className="form-group"><label htmlFor="passwordCon">Xác nhận mật khẩu</label><input id="passwordCon" name="passwordCon" type="password" value={values.passwordCon} onChange={onChange} autoComplete="new-password" minLength={8} required /></div>}
             {!register && <p><Link to="/forgot-password">Quên mật khẩu?</Link></p>}
-            <div className="CTA"><input type="submit" disabled={busy} value={busy ? "Đang xử lý…" : register ? "Đăng ký" : "Đăng nhập"} />
-                <button type="button" className="switch-account" disabled={busy} onClick={() => setRegister(!register)}>{register ? "Tôi đã có tài khoản" : "Tạo tài khoản mới"}</button>
+            <div className="login-actions"><button type="submit" disabled={busy}>{busy ? "Đang xử lý…" : register ? "Đăng ký" : "Đăng nhập"}</button>
+                <button type="button" className="switch-account" disabled={busy} onClick={switchMode}>{register ? "Tôi đã có tài khoản" : "Tạo tài khoản mới"}</button>
             </div>
-        </form></div></div>
-    </div></section></div></div>;
+        </form>
+    </main>;
 }

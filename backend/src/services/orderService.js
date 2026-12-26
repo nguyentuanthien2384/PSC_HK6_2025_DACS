@@ -8,7 +8,7 @@ const { vnpayConfig, paymentReturnUrl, formatDate, createVnpayLink } = require('
 const { fail, positiveInteger, resultOf, canReadOrder } = require('../utils/commerce');
 const commerce = createCommerceService(db);
 const delivery = createDeliveryService(db);
-const { hydrateOrders } = require('./orderReadService').createOrderReadService(db, delivery);
+const { hydrateOrders, deliveryHistory, deliveryPreviews } = require('./orderReadService').createOrderReadService(db, delivery);
 const admin = actor => actor && ['R1', 'R4'].includes(actor.roleId);
 const orderIncludes = () => [
     { model: db.TypeShip, as: 'typeShipData' },
@@ -70,16 +70,23 @@ const getAllOrdersByShipper = (data = {}, actor) => resultOf(async () => {
     if (!actor || (!admin(actor) && actor.roleId !== 'R3')) fail('Bạn không có quyền truy cập.', 403);
     const where = { shipperId: admin(actor) ? data.shipperId || actor.id : actor.id };
     if (!positiveInteger(where.shipperId)) fail('Người giao hàng không hợp lệ.');
+    if (data.status === 'history') return { errCode: 0, data: await deliveryHistory(where.shipperId) };
     if (data.status === 'working') where.statusId = { [Op.in]: ['S5', 'S8', 'S9'] };
     if (data.status === 'done') where.statusId = 'S6';
     const orders = await db.OrderProduct.findAll({ where, include: orderIncludes(), order: [['createdAt', 'DESC']], raw: true, nest: true });
     const [, summary] = await Promise.all([hydrateOrders(orders, actor), delivery.shipperSummary(where.shipperId)]);
-    return { errCode: 0, data: orders, summary };
+    return { errCode: 0, data: orders, summary, maxDeliveryAttempts: delivery.maxDeliveryAttempts() };
 });
 
 const getAvailableOrdersForShipper = (data = {}, actor) => resultOf(async () => {
     if (!actor || (!admin(actor) && actor.roleId !== 'R3')) fail('Bạn không có quyền xem đơn chờ giao.', 403);
-    const orders = await db.OrderProduct.findAll({ where: delivery.availableWhere(), include: orderIncludes(), order: [['createdAt', 'ASC']], raw: true, nest: true });
+    const filter = { where: delivery.availableWhere(), include: orderIncludes(), order: [['createdAt', 'ASC']], raw: true, nest: true };
+    if (data.view === 'preview') {
+        filter.attributes = ['id', 'statusId', 'addressUserId', 'createdAt', 'totalPrice', 'isPaymentOnlien', 'deliveryProvider'];
+        const orders = await db.OrderProduct.findAll(filter);
+        return { errCode: 0, data: await deliveryPreviews(orders, actor), count: orders.length };
+    }
+    const orders = await db.OrderProduct.findAll(filter);
     await hydrateOrders(orders, actor);
     return { errCode: 0, data: orders, count: orders.length };
 });

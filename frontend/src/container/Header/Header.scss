@@ -1,10 +1,46 @@
 .header_area {
     position: sticky;
-    top: -30px;
+    top: -38px;
     transition: none;
 }
-@media (max-width: 575px) {
-    .header_area { top: 0; }
+
+.store-utility {
+    background: #f5f7f4;
+    box-shadow: inset 0 -1px #e8ece5;
+    color: #374336;
+    font-size: 14px;
+    line-height: 1.3;
+
+    &__inner, &__account, a, button, &__locale {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+    &__inner { justify-content: space-between; gap: 12px; }
+    &__account { margin-left: auto; }
+    a, button, &__locale {
+        gap: 8px;
+        height: 38px;
+        color: inherit;
+        white-space: nowrap;
+    }
+    button { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+    &__account a span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 30vw; }
+    &__account > * + * {
+        flex-shrink: 0;
+        margin-left: 18px;
+        &::before { content: ""; height: 14px; width: 1px; background: #cbd3c7; margin-right: 10px; }
+    }
+    &__locale { color: #586655; }
+    a:hover, button:hover, [aria-current="page"] { color: #386e10; text-decoration: underline; text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid #447f16; outline-offset: -2px; }
+}
+@media (max-width: 767px) {
+    .store-utility {
+        &__support span span, &__locale { display: none; }
+        &__account > * + * { margin-left: 12px; &::before { margin-right: 4px; } }
+        &__shortcut { flex-shrink: 0; }
+    }
 }
 .header_area .main_menu,
 .header_area.navbar_fixed .main_menu {
@@ -89,6 +125,7 @@
         height: 44px;
         margin: 0 0 0 6px;
         padding: 0;
+        .icon-bar { background: #427c1b; }
     }
     .header_area .navbar-collapse { order: 2; }
 
@@ -106,4 +143,11 @@
 
 @media (max-width: 399px) {
     .header_area .header-actions { --header-action-size: 38px; }
+}
+
+@media (max-width: 359px) {
+    .header_area .navbar-brand { margin-right: 2px; }
+    .header_area .navbar-brand img { width: 82px; }
+    .header_area .header-actions { --header-action-size: 36px; }
+    .header_area .navbar-toggler { margin-left: 2px; }
 }

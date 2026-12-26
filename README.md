@@ -23,7 +23,7 @@
 
 - **Nhân viên · `R4`** · Tại `/system/home`, theo dõi hàng đợi xử lý, tìm đơn, xác nhận hoặc phân công giao, xử lý trả hàng, đối soát thanh toán và hỗ trợ khách. Có màn hình kiểm kê, quản lý phiếu nhập, nhà cung cấp và báo cáo tồn kho.
 - **Quản trị viên · `R1`** · Dùng chung khu vực vận hành và có thêm quyền quản lý tài khoản, phân quyền, sản phẩm và biến thể, danh mục, thương hiệu, voucher, banner, bài viết và cấu hình phí giao hàng. Xem báo cáo doanh thu, lợi nhuận ước tính và nhật ký thao tác.
-- **Shipper · `R3`** · Tại `/shipper`, nhận đơn chờ lấy hàng, cập nhật giao thành công hoặc thất bại, đính kèm ảnh minh chứng và theo dõi lịch sử giao cùng điểm đánh giá.
+- **Shipper · `R3`** · Tại `/shipper`, xem điểm đến và COD dự kiến trước khi nhận đơn. Sau khi nhận, shipper có thể gọi khách, mở chỉ đường, xác nhận giao kèm ảnh hoặc báo giao thất bại. Mục **Đơn của tôi** cho phép lọc đơn cần giao lại hoặc đưa về kho. Tổng COD chỉ tính đơn tiền mặt đang giao. Lịch sử phân biệt đơn giao thành công và đơn đã được kho tiếp nhận.
 - **Khách hàng · `R2`** · Sử dụng luồng mua hàng và trang tài khoản riêng. Hệ thống kiểm tra vai trò ở giao diện và API, đồng thời xác định chủ sở hữu của giỏ hàng, đơn, địa chỉ và cuộc trò chuyện.
 
 <details>

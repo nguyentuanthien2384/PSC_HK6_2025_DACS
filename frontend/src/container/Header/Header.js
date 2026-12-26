@@ -12,7 +12,7 @@ const navigationClassName = ({ isActive }) => `nav-link${isActive ? ' active sel
 const navigationStyle = ({ isActive }) => isActive ? { color: '#71cd14' } : undefined;
 
 const Header = () => {
-    const [user, setUser] = useState({});
+    const user = getUser();
     const [menuExpanded, setMenuExpanded] = useState(false);
     const { pathname } = useLocation();
     const dispatch = useDispatch();
@@ -22,14 +22,8 @@ const Header = () => {
     useLayoutEffect(() => { setMenuExpanded(false); }, [pathname]);
 
     useEffect(() => {
-        const userData = getUser();
-        setUser(userData);
-        if (userData) {
-            dispatch(getItemCartStart(userData.id));
-            return;
-        }
-        dispatch(getItemCartStart(null));
-    }, [dispatch]);
+        dispatch(getItemCartStart(user?.id ?? null));
+    }, [dispatch, user?.id]);
     useEffect(() => {
         let frame = null;
         let scrolled;
@@ -54,7 +48,7 @@ const Header = () => {
 
     return (
         <header className="header_area">
-            <TopMenu user={user && user} />
+            <TopMenu user={user} />
             <div className="main_menu" ref={menuRef}>
                 <div className="container">
                     <nav className="navbar navbar-expand-lg navbar-light w-100">

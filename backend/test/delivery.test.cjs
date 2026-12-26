@@ -287,6 +287,43 @@ test('courier previews include only ready unassigned orders and cannot read some
     assert.equal(canTransitionOrder({ statusId: 'S5' }, { userId: buyer.id }, buyer, 'S6'), false);
 });
 
+test('available previews omit contact information and products but retain modern and legacy COD totals', async () => {
+    const f = fixture({ note: 'Buyer phone', image });
+    f.state().orders.push({ id: 2, addressUserId: 2, statusId: 'S4', shipperId: null, totalPrice: null });
+    f.db.OrderDetail.findAll = async query => {
+        assert.deepEqual(query.where.orderId[Op.in], [2]);
+        return [{ orderId: 2, realPrice: 70, quantity: 3 }];
+    };
+    const service = loadSource('services/orderService.js', { '../models/index': f.db });
+    const preview = await service.getAvailableOrdersForShipper({ view: 'preview' }, courier);
+    assert.deepEqual(preview.data.map(row => row.totalPrice), [100, 210]);
+    for (const row of preview.data) {
+        assert.deepEqual(row.addressUser, { shipAdress: '123 Test' });
+        for (const key of ['image', 'note', 'orderDetail', 'userData']) assert.equal(row[key], undefined);
+    }
+});
+
+test('courier history includes received returns in completion order without other shippers or proof blobs', async () => {
+    const f = fixture({ statusId: 'S6', shipperId: courier.id, image, deliveredAt: '2026-01-04' });
+    f.state().orders.push(
+        { id: 2, addressUserId: 2, statusId: 'S10', shipperId: courier.id, warehouseReceivedAt: '2026-01-05' },
+        { id: 3, statusId: 'S6', shipperId: anotherCourier.id },
+        { id: 4, statusId: 'S9', shipperId: courier.id }
+    );
+    f.state().ratings.push({ orderId: 1, rating: 4, comment: 'Đúng giờ', shipperId: courier.id });
+    const service = loadSource('services/orderService.js', { '../models/index': f.db });
+    const history = await service.getAllOrdersByShipper({ status: 'history', shipperId: anotherCourier.id }, courier);
+    assert.deepEqual(history.data.map(row => row.id), [2, 1]);
+    assert.equal(history.data[1].addressUser.shipName, 'Buyer');
+    assert.equal(history.data[1].shipperRating.comment, 'Đúng giờ');
+    assert.equal(history.data[1].image, undefined);
+    assert.equal(history.data[1].orderDetail, undefined);
+    assert.equal((await service.getAllOrdersByShipper({ status: 'history' }, buyer)).errCode, 403);
+    const work = await service.getAllOrdersByShipper({ status: 'working' }, courier);
+    assert.equal(work.maxDeliveryAttempts, f.service.maxDeliveryAttempts());
+    assert.equal(work.summary.done, 1);
+});
+
 test('order APIs expose available queue, authenticated history summary and rating eligibility', async () => {
     const f = fixture();
     f.db.PaymentSession = { async findAll(options) {
@@ -300,6 +337,10 @@ test('order APIs expose available queue, authenticated history summary and ratin
     assert.equal((await service.getAvailableOrdersForShipper({}, buyer)).errCode, 403);
     const available = await service.getAvailableOrdersForShipper({}, courier);
     assert.deepEqual(available.data.map(order => order.id), [1]);
+    assert.deepEqual(available.data[0].addressUser, { shipAdress: '123 Test' });
+    assert.equal(available.data[0].userData, null);
+    assert.deepEqual((await service.getDetailOrderById(1, courier)).data.addressUser, { shipAdress: '123 Test' });
+    assert.equal((await service.getDetailOrderById(1, buyer)).data.addressUser.shipName, 'Buyer');
     assert.equal(available.count, 1);
     assert.equal((await service.getAllOrdersByShipper({ shipperId: courier.id }, buyer)).errCode, 403);
     await f.service.confirmOrder({ orderId: 1, statusId: 'S5' }, courier);
